@@ -1,0 +1,339 @@
+extends Control
+## Drives the real app with pointer events and saves pictures.
+## godot --path . --resolution 520x900 res://tests/ui_test.tscn -- --data=DIR --fixtures=DIR --shots=DIR --part=portrait|landscape|novel
+
+
+## Ends the run at the first script error instead of waiting for a timeout.
+class Guard extends Logger:
+	var hit := false
+
+	func _log_error(_f: String, _file: String, _l: int, _code: String, _why: String, _ed: bool, type: int, _bt: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT:
+			hit = true
+
+
+var guard := Guard.new()
+var args := {}
+var main: Node
+var fails := 0
+
+
+func check(ok: bool, what: String) -> void:
+	print("ok   " if ok else "FAIL ", what)
+	if not ok:
+		fails += 1
+
+
+func _process(_delta: float) -> void:
+	if guard.hit or Time.get_ticks_msec() > 55000:
+		print("FAIL stopped by ", "a script error" if guard.hit else "the time limit")
+		OS.remove_logger(guard)
+		get_tree().quit(1)
+
+
+func _ready() -> void:
+	OS.add_logger(guard)
+	for a in OS.get_cmdline_user_args():
+		args[a.get_slice("=", 0).trim_prefix("--")] = a.get_slice("=", 1)
+	main = load("res://main.tscn").instantiate()
+	add_child(main)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	await wait(0.6)
+	await call(args.part)
+	print("%s done, %d failed" % [args.part, fails])
+	OS.remove_logger(guard) # a script logger must not outlive the script engine
+	get_tree().quit(1 if fails else 0)
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func shot(n: String) -> void:
+	main.queue_redraw() # nothing is drawn while the picture does not change
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s-%s.png" % [args.shots, args.part, n])
+
+
+func press(p: Vector2, down := true) -> void:
+	var k := get_window().content_scale_factor
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	e.pressed = down
+	e.position = p * k
+	e.global_position = e.position
+	get_viewport().push_input(e)
+
+
+func move(p: Vector2, v := Vector2.ZERO) -> void:
+	var k := get_window().content_scale_factor
+	var e := InputEventMouseMotion.new()
+	e.position = p * k
+	e.global_position = e.position
+	e.velocity = v
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	get_viewport().push_input(e)
+
+
+func tap(p: Vector2) -> void:
+	press(p)
+	await wait(0.05)
+	press(p, false)
+	await wait(0.1)
+
+
+func find_button(root: Node, text: String) -> Button:
+	for b: Button in root.find_children("*", "Button", true, false):
+		if (b.text == text or b.tooltip_text == text) and b.is_visible_in_tree():
+			return b
+	return null
+
+
+func click(root: Node, text: String) -> void:
+	var b := find_button(root, text)
+	check(b != null, "button " + text)
+	if b:
+		await tap(b.get_global_rect().get_center())
+		await wait(0.3)
+
+
+func id_of(title: String) -> String:
+	for id: String in Store.books:
+		if Store.books[id].title == title:
+			return id
+	return ""
+
+
+func portrait() -> void:
+	var s: Vector2 = main.size
+	await shot("01-library")
+	main.open_book(id_of("The Red Ball"))
+	await wait(0.6)
+	var r: ReaderView = main.reader
+	await shot("02-cover")
+	await tap(Vector2(s.x * 0.9, s.y * 0.5))
+	await wait(1.0)
+	check(r.chapter == 1 and r.page == 0, "tap right turns page")
+	await shot("03-page1")
+	check(r.indexed and r.page_total() == 11, "11 pages, got %d" % r.page_total())
+	# drag slowly and look at the curl
+	press(Vector2(s.x * 0.95, s.y * 0.85))
+	for i in 12:
+		move(Vector2(s.x * (0.95 - 0.035 * i), s.y * (0.85 - 0.012 * i)))
+		await wait(0.02)
+	await wait(0.1)
+	await shot("04-curl")
+	press(Vector2(s.x * 0.5, s.y * 0.7), false)
+	await wait(0.9)
+	check(r.page == 1, "drag turns page")
+	press(Vector2(s.x * 0.8, s.y * 0.8))
+	for i in 5:
+		move(Vector2(s.x * (0.8 - 0.02 * i), s.y * 0.8))
+		await wait(0.02)
+	press(Vector2(s.x * 0.72, s.y * 0.8), false)
+	await wait(0.9)
+	check(r.page == 1 and not r.flip.busy, "short drag springs back")
+	press(Vector2(s.x * 0.2, s.y * 0.8))
+	for i in 10:
+		move(Vector2(s.x * (0.2 + 0.05 * i), s.y * 0.8))
+		await wait(0.02)
+	await shot("05-curl-back")
+	press(Vector2(s.x * 0.7, s.y * 0.8), false)
+	await wait(0.9)
+	check(r.page == 0, "drag right goes back")
+	for i in 3: # fast taps must all count
+		await tap(Vector2(s.x * 0.9, s.y * 0.5))
+	await wait(0.9)
+	check(r.page == 3, "quick taps, page %d" % r.page)
+	# selection
+	var w: ChapterLayout.Word = null
+	for x in r.current().layout.pages[3].words:
+		if x.text == "kicks":
+			w = x
+	var o := r.flip.metrics.text_rect(0).position
+	var p := o + Vector2(w.x + w.w / 2, w.y - 5)
+	press(p)
+	await wait(0.7)
+	press(p, false)
+	await wait(0.3)
+	check(r.selected_text() == "kicks", "long press selects word")
+	await shot("06-select")
+	await click(r.menu, "하이라이트")
+	check(r.record.highlights.size() == 1, "highlight stored")
+	await tap(p)
+	await wait(0.3)
+	await click(r.menu, "메모")
+	var edit: TextEdit = r.menu.find_children("*", "TextEdit", true, false)[0]
+	edit.text = "찼다!"
+	await shot("07-note")
+	await click(r.menu, "저장")
+	check(r.record.highlights.size() == 1 and r.record.highlights[0].note == "찼다!", "note stored")
+	# menu
+	await tap(s * Vector2(0.5, 0.75))
+	await wait(0.4)
+	check(r.menu.shown, "middle tap opens the menu")
+	await click(r.menu, "책갈피")
+	check(r.record.bookmarks.size() == 1 and r.is_bookmarked(), "bookmark stored")
+	await shot("08-menu")
+	await click(r.menu, "목차")
+	await shot("09-contents")
+	await click(r.menu, "하이라이트")
+	await shot("10-highlights")
+	await click(r.menu, "목차")
+	await click(r.menu, "10. Good Dog!")
+	await wait(0.3)
+	check(r.page == 9 and r.record.percent == 1.0, "contents jump, finished")
+	await tap(s * Vector2(0.5, 0.75))
+	await click(r.menu, "본문 찾기")
+	var line: LineEdit = r.menu.find_children("*", "LineEdit", true, false)[0]
+	line.text = "apple"
+	line.text_submitted.emit("apple")
+	await wait(0.4)
+	await shot("11-search")
+	for b: Button in r.menu.find_children("*", "Button", true, false):
+		if b.text.contains("an apple"):
+			await tap(b.get_global_rect().get_center())
+			break
+	await wait(0.4)
+	check(r.page == 5, "search jump")
+	await shot("12-found")
+	await tap(s * Vector2(0.5, 0.75))
+	await click(r.menu, "보기 설정")
+	await shot("13-settings")
+	await click(r.menu, "밤")
+	await wait(0.4)
+	await shot("14-night-settings")
+	check(Ui.dark, "dark theme")
+	main._go_back()
+	await wait(0.3)
+	await shot("15-night")
+	Store.set_setting("theme", "paper")
+	Store.set_setting("font_size", 34)
+	await wait(0.3)
+	check(r.page_number(1, r.page) > 6, "bigger text keeps the place")
+	await shot("16-big")
+	Store.set_setting("font_size", 21)
+	for mode: String in ["slide", "cover", "fade", "none"]:
+		Store.set_setting("flip", mode)
+		var before := r.page
+		r.next_page()
+		await wait(0.3)
+		await shot("17-" + mode)
+		await wait(0.6)
+		check(r.page == before + 1, "flip " + mode)
+	Store.set_setting("flip", "curl")
+	r.go_to(1, 0)
+	r.start_speech()
+	if r.speaker.available():
+		await wait(1.2)
+		check(r.speaker.playing and r._speech.x >= 0, "speech runs")
+		await shot("18-speech")
+		var t0 := Time.get_ticks_msec()
+		while r.page == 0 and Time.get_ticks_msec() - t0 < 20000:
+			await wait(0.2)
+		print("speech reached page %d after %d ms, sentence %s" % [r.page, Time.get_ticks_msec() - t0, r._speech])
+		check(r.page >= 1, "speech turns pages, page %d" % r.page)
+	else:
+		print("no voices installed, speech skipped")
+	r.stop_speech()
+	Store.set_setting("auto_seconds", 5)
+	r.set_auto_turn(true)
+	r._auto_left = 0.3
+	var at := r.page
+	await wait(1.4)
+	check(r.page == at + 1, "automatic turning")
+	main.close_book()
+	await wait(0.4)
+	await shot("19-library-after")
+	check(main.library.visible and main.reader == null, "back in library")
+
+
+func landscape() -> void:
+	await shot("01-library")
+	main.open_book(id_of("A Rainy Day"))
+	await wait(0.6)
+	var r: ReaderView = main.reader
+	check(r.flip.metrics.columns == 2, "two columns")
+	r.next_page()
+	await wait(1.0)
+	await shot("02-spread")
+	for tall: bool in [true, false]:
+		r.next_page()
+		for i in 4:
+			await wait(0.13)
+			await shot("03-flip%d-%d" % [int(tall), i])
+		await wait(0.6)
+	check(r.page == 4, "spreads advance by two, page %d" % r.page)
+	r.previous_page()
+	await wait(0.3)
+	await shot("04-back")
+	await wait(0.7)
+	check(r.page == 2, "back by two")
+	get_window().size = Vector2i(600, 900)
+	await wait(0.5)
+	check(r.flip.metrics.columns == 1 and r.page == 2, "resize to one column keeps page")
+
+
+func novel() -> void:
+	main.import_files(PackedStringArray([args.fixtures + "/novel.epub", args.fixtures + "/drm.epub"]))
+	await wait(0.5)
+	await shot("01-import")
+	main.open_book(id_of("Long & Winding"))
+	await wait(0.4)
+	var r: ReaderView = main.reader
+	check(r.page_total() >= 0, "open")
+	r.next_page()
+	await wait(0.9)
+	await shot("02-special")
+	var sp := r.layout_of(1)
+	for w in sp.pages[0].words:
+		if w.style.link == "#fn1":
+			await tap(r.flip.metrics.text_rect(0).position + Vector2(w.x + 2, w.y))
+			break
+	await wait(0.3)
+	check(r.page == sp.page_of(sp.chapter.anchors.fn1), "footnote link")
+	await click(main, "돌아가기")
+	check(r.page == 0, "way back")
+	r.next_page()
+	await wait(0.9)
+	await shot("03-special2")
+	r.go_to(5, 900)
+	var t0 := Time.get_ticks_msec()
+	while not r.indexed and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+	print("indexed %d pages in %d ms" % [r.page_total(), Time.get_ticks_msec() - t0])
+	check(r.indexed and r.page_total() > 100, "page numbers known")
+	await shot("04-text")
+	r.go_to_page(r.page_total())
+	check(r.record.percent == 1.0, "last page")
+	r.go_to_page(50)
+	check(r.page_number(r.chapter, r.page) == 50, "page 50")
+	var place := Vector2i(r.chapter, r.page)
+	main.close_book()
+	await wait(0.2)
+	main.open_book(id_of("Long & Winding"))
+	await wait(0.3)
+	check(Vector2i(main.reader.chapter, main.reader.page) == place, "reopens at the same place")
+
+
+# short runs that look for trouble when the program ends
+func exit_none() -> void:
+	await wait(0.3)
+
+
+func exit_open() -> void:
+	main.open_book(id_of("A Rainy Day"))
+	await wait(0.5)
+
+
+func exit_turned() -> void:
+	await exit_open()
+	main.reader.next_page()
+	await wait(1.0)
+
+
+func exit_closed() -> void:
+	await exit_turned()
+	main.close_book()
+	await wait(0.5)

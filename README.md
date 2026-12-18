@@ -1,0 +1,30 @@
+# BookEnglish
+
+Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어 그림책 5권(각 10쪽)이 들어 있습니다.
+
+## 실행과 빌드
+
+- 실행: Godot 4.7에서 `project.godot`을 열고 F5
+- Android: `godot --headless --path . --export-release Android build/BookEnglish.apk` (서명 키는 `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD` 환경 변수로 지정)
+- Windows: `godot --headless --path . --export-release Windows build/BookEnglish.exe`
+- 테스트: `GODOT=<godot 콘솔 실행 파일> bash tests/run.sh <작업 폴더>`
+
+## 조작
+
+| 동작 | 결과 |
+| --- | --- |
+| 좌우로 끌기, 화면 왼쪽/오른쪽 누르기, 방향키, 휠, 음량 단추 | 책장 넘기기 |
+| 화면 가운데 누르기 | 메뉴 |
+| 낱말 길게 누르기 (끌면 문장 선택) | 뜻, 하이라이트, 메모, 듣기, 복사, 찾기, 웹 사전 |
+| 왼쪽 가장자리에서 위아래로 끌기 | 밝기 |
+| 두 손가락, Ctrl+휠 | 글자 크기 |
+
+## 구조
+
+- `scripts/epub_book.gd`, `chapter_parser.gd`, `css_rules.gd`, `markup.gd`: EPUB 2/3 읽기
+- `scripts/chapter_layout.gd`: 줄과 쪽 나누기, `page_view.gd`: 쪽 그리기
+- `scripts/flip_view.gd`, `shaders/page_flip.gdshader`: 책장 넘김 효과
+- `scripts/reader_view.gd`, `reader_menu.gd`: 읽기 화면, `library_view.gd`: 서재, `store.gd`: 저장
+- `tools/build_books.py`: 기본 책 생성기. 글과 그림은 `tools/stories.py`, 낱말 뜻은 `assets/dict.json`
+
+글꼴(Andika, Literata, 나눔고딕)은 SIL OFL 1.1이며 사용 조건은 `assets/fonts`에 있습니다.

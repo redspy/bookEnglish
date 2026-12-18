@@ -1,0 +1,138 @@
+"""Builds the built-in EPUB 3 books into ../books (needs `pip install fonttools`).
+
+Usage: python tools/build_books.py [--preview DIR]
+"""
+import html
+import os
+import re
+import sys
+import uuid
+import xml.dom.minidom as md
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.ttLib import TTFont
+from stories import BOOKS
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AUTHOR = "Easy English Books"
+font = TTFont(os.path.join(ROOT, "assets/fonts/Andika-Bold.ttf"))
+glyphs, cmap, upm = font.getGlyphSet(), font.getBestCmap(), font["head"].unitsPerEm
+
+
+def text_path(s, cx, y, size, fill):
+    """Text as outlines, so that covers do not depend on installed fonts."""
+    k = size / upm
+    width = sum(glyphs[cmap[ord(c)]].width for c in s) * k
+    x, out = cx - width / 2, ""
+    for c in s:
+        gl = glyphs[cmap[ord(c)]]
+        pen = SVGPathPen(glyphs, lambda v: f"{v:.0f}")
+        gl.draw(pen)
+        if pen.getCommands():
+            out += f'<path transform="translate({x:.1f} {y}) scale({k:.4f} {-k:.4f})" d="{pen.getCommands()}" fill="{fill}"/>'
+        x += gl.width * k
+    return out
+
+
+def cover_svg(b):
+    inner = re.sub(r"^<svg[^>]*>|</svg>$", "", b["cover"]())
+    lines = [""]
+    for w in b["title"].split():
+        if len(lines[-1]) + len(w) > 11 and lines[-1]:
+            lines.append("")
+        lines[-1] = (lines[-1] + " " + w).strip()
+    s = ('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">'
+         f'<g transform="translate(-80 250) scale(.95)">{inner}</g>'
+         f'<rect x="0" y="0" width="600" height="272" fill="{b["accent"]}"/>')
+    y = 150 if len(lines) == 1 else 112
+    for i, l in enumerate(lines):
+        s += text_path(l, 300, y + i * 84, 76, "#ffffff")
+    return s + text_path("Easy English", 300, 246 if len(lines) > 1 else 210, 26, "#fff3d6") + "</svg>"
+
+
+XH = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" '
+      'xmlns:epub="http://www.idpf.org/2007/ops" lang="en" xml:lang="en">\n<head><meta charset="utf-8"/><title>%s</title>'
+      '<link rel="stylesheet" type="text/css" href="style.css"/></head>\n<body>\n%s\n</body>\n</html>\n')
+CSS = """body { font-family: Andika, sans-serif; }
+section.page { page-break-before: always; break-before: page; }
+.pic { text-align: center; margin: 0 0 1em 0; text-indent: 0; }
+.pic img { max-width: 100%; }
+p.say { text-align: center; text-indent: 0; font-size: 1.25em; margin: 0.2em 0; }
+.cover { text-align: center; margin: 0; text-indent: 0; }
+"""
+
+
+def build(b):
+    pages, files, e = b["pages"], {}, html.escape
+    assert len(pages) == 10
+    body = ""
+    for i, (title, text, art) in enumerate(pages, 1):
+        files[f"images/p{i:02}.svg"] = art()
+        ps = "\n".join(f'<p class="say">{e(t)}</p>' for t in text.split("|"))
+        body += (f'<section class="page" id="p{i}">\n<p class="pic"><img src="images/p{i:02}.svg" alt="{e(title)}"/></p>\n'
+                 f'{ps}\n</section>\n')
+    files["images/cover.svg"] = cover_svg(b)
+    files["cover.xhtml"] = XH % (e(b["title"]), '<p class="cover"><img src="images/cover.svg" alt="Cover"/></p>')
+    files["story.xhtml"] = XH % (e(b["title"]), body)
+    files["style.css"] = CSS
+    items = [("cover.xhtml", "Cover")] + [(f"story.xhtml#p{i}", f"{i}. {p[0]}") for i, p in enumerate(pages, 1)]
+    files["nav.xhtml"] = XH % ("Contents", '<nav epub:type="toc"><h1>Contents</h1><ol>'
+                               + "".join(f'<li><a href="{h}">{e(t)}</a></li>' for h, t in items) + "</ol></nav>")
+    uid = "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, "easy-english/" + b["slug"]))
+    files["toc.ncx"] = ('<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
+                        f'<head><meta name="dtb:uid" content="{uid}"/></head><docTitle><text>{e(b["title"])}</text></docTitle><navMap>'
+                        + "".join(f'<navPoint id="n{i}" playOrder="{i}"><navLabel><text>{e(t)}</text></navLabel><content src="{h}"/></navPoint>'
+                                  for i, (h, t) in enumerate(items, 1)) + "</navMap></ncx>")
+    svgs = "".join(f'<item id="img{i}" href="images/p{i:02}.svg" media-type="image/svg+xml"/>' for i in range(1, 11))
+    files["content.opf"] = f'''<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="en">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+<dc:identifier id="uid">{uid}</dc:identifier><dc:title>{e(b["title"])}</dc:title><dc:creator>{AUTHOR}</dc:creator>
+<dc:language>en</dc:language><dc:description>{e(b["desc"])}</dc:description>
+<meta property="dcterms:modified">2026-01-01T00:00:00Z</meta><meta name="cover" content="cover-image"/>
+</metadata>
+<manifest>
+<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+<item id="css" href="style.css" media-type="text/css"/>
+<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml"/>
+<item id="story" href="story.xhtml" media-type="application/xhtml+xml"/>
+<item id="cover-image" href="images/cover.svg" media-type="image/svg+xml" properties="cover-image"/>{svgs}
+</manifest>
+<spine toc="ncx"><itemref idref="cover"/><itemref idref="story"/></spine>
+</package>
+'''
+    out = os.path.join(ROOT, "books", b["slug"] + ".epub")
+    with zipfile.ZipFile(out, "w") as z:
+        def add(name, data, method=zipfile.ZIP_DEFLATED):
+            zi = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+            zi.compress_type = method
+            z.writestr(zi, data)
+        add("mimetype", "application/epub+zip", zipfile.ZIP_STORED)
+        add("META-INF/container.xml", '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+            '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+        for n, d in files.items():
+            add("OEBPS/" + n, d)
+    return out, files
+
+
+if __name__ == "__main__":
+    vocab = set()
+    for b in BOOKS:
+        out, files = build(b)
+        for n, d in files.items():
+            if not n.endswith(".css"):
+                md.parseString(d.encode())  # every file must be well-formed
+        for t, txt, _ in b["pages"]:
+            vocab |= set(re.findall(r"[a-z’]+", (t + " " + txt + " " + b["title"]).lower()))
+        if "--preview" in sys.argv:
+            d = os.path.join(sys.argv[sys.argv.index("--preview") + 1], b["slug"])
+            os.makedirs(d, exist_ok=True)
+            for n, s in files.items():
+                if n.endswith(".svg"):
+                    with open(os.path.join(d, os.path.basename(n)), "w", encoding="utf-8") as f:
+                        f.write(s)
+        print(os.path.basename(out), os.path.getsize(out))
+    print(len(vocab), " ".join(sorted(vocab)))

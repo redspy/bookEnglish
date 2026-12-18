@@ -1,0 +1,160 @@
+extends Node
+## Run headless: godot --headless --path . res://tests/unit_test.tscn -- --data=DIR --fixtures=DIR
+
+var fails := 0
+var count := 0
+
+
+func check(ok: bool, what: String) -> void:
+	count += 1
+	if not ok:
+		fails += 1
+		print("FAIL ", what)
+
+
+func _ready() -> void:
+	var fx := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fixtures="):
+			fx = a.trim_prefix("--fixtures=")
+	builtins()
+	special(fx)
+	layouts(fx)
+	importing(fx)
+	sentences()
+	print("%d checks, %d failed" % [count, fails])
+	get_tree().quit(1 if fails else 0)
+
+
+func config(w: float, h: float, font := "andika", size := 21) -> ChapterLayout.Config:
+	var c := ChapterLayout.Config.new()
+	c.fonts = ReadingTheme.fonts(font)
+	c.width = w
+	c.height = h
+	c.size = size
+	return c
+
+
+func builtins() -> void:
+	var files := 0
+	for f in DirAccess.get_files_at("res://books"):
+		if not f.ends_with(".epub"):
+			continue
+		files += 1
+		var b := EpubBook.new()
+		check(b.open("res://books/" + f), f + " opens")
+		check(b.spine.size() == 2 and b.toc.size() == 11, f + " structure")
+		check(b.cover_path().ends_with("cover.svg"), f + " cover")
+		for s: Vector2 in [Vector2(468, 812), Vector2(320, 560), Vector2(460, 620)]:
+			var l := ChapterLayout.new(b, b.load_chapter(1), config(s.x, s.y))
+			l.run()
+			check(l.pages.size() == 10, "%s has 10 pages at %s, got %d" % [f, s, l.pages.size()])
+			for i in 10:
+				check(l.page_of(l.chapter.anchors["p%d" % (i + 1)]) == i, "%s anchor p%d" % [f, i + 1])
+		b.close()
+	check(files == 5, "five books")
+	check(Store.books.size() == 5, "five books installed")
+	for id: String in Store.books:
+		check(FileAccess.file_exists(Store.cover_file(id)), "cover picture")
+
+
+func special(fx: String) -> void:
+	var b := EpubBook.new()
+	check(b.open(fx + "/novel.epub"), "novel opens")
+	check(b.title == "Long & Winding" and b.author == "A. Writer, B. Writer" and b.description.strip_edges() == "A test", "metadata: %s|%s|%s" % [b.title, b.author, b.description])
+	check(b.toc.size() == 26 and b.toc[1].level == 1 and b.spine_index(b.toc[1].path) == 2, "ncx")
+	check(b.image_size("OPS/img/a b.png") == Vector2(400, 300), "png size")
+	var ch := b.load_chapter(1)
+	var t := ch.text
+	check(t.begins_with("Special & café\nCentered\u00a0text\nOne bold, italic, both.1 A “quote”."), "text: " + t.left(90).c_escape())
+	check(not t.contains("HIDDEN") and not t.contains("SCRIPT") and not t.contains("no</p>"), "hidden parts")
+	var markers := []
+	var images := 0
+	for bl in ch.blocks:
+		if bl.marker:
+			markers.append(bl.marker)
+		images += 0 if bl.image.is_empty() else 1
+		var s := ""
+		for r: Array in bl.runs:
+			s += r[0]
+		check(s.is_empty() or t.substr(bl.start, s.length()) == s, "offsets of " + s.left(20))
+	check(markers == ["•", "•", "1.", "2."], "markers %s" % [markers])
+	check(images == 1, "image")
+	check(t.substr(ch.anchors.get("fn1", -1), 8) == "Footnote", "anchor")
+	check(b.load_chapter(0).blocks.is_empty(), "empty chapter")
+
+
+func layouts(fx: String) -> void:
+	var b := EpubBook.new()
+	b.open(fx + "/novel.epub")
+	for font: String in ReadingTheme.FONTS:
+		for w: float in [240.0, 460.0]:
+			var cfg := config(w, 600, font, 24)
+			for c: int in [1, 4]:
+				var ch := b.load_chapter(c)
+				var l := ChapterLayout.new(b, ch, cfg)
+				l.run()
+				var covered := {}
+				var last := -1
+				for p in l.pages.size():
+					for word in l.pages[p].words:
+						if word.end == word.start:
+							continue
+						if word.x < -0.5 or word.x + word.w > w + 0.5 or word.line_top + word.line_height > 601.0:
+							check(false, "word outside page: %s %s x=%.1f w=%.1f" % [font, word.text.left(12), word.x, word.w])
+						if word.start < last:
+							check(false, "order")
+						last = word.end
+						if l.page_of(word.start) != p:
+							check(false, "page_of %d" % word.start)
+						for k in range(word.start, word.end):
+							covered[k] = true
+				var missing := 0
+				for k in ch.text.length():
+					if ch.text.unicode_at(k) > 32 and ch.text[k] != Chapter.OBJECT and not covered.has(k):
+						missing += 1
+				check(missing == 0, "%s %d: %d characters missing" % [font, int(w), missing])
+	# work spread over frames gives the same result as one go
+	var cfg := config(400, 600)
+	var one := ChapterLayout.new(b, b.load_chapter(3), cfg)
+	one.run()
+	var two := ChapterLayout.new(b, b.load_chapter(3), cfg)
+	var steps := 1
+	while not two.run(500):
+		steps += 1
+	check(one.pages.size() == two.pages.size() and steps > 1, "incremental layout")
+	var t0 := Time.get_ticks_msec()
+	for c in b.spine.size():
+		ChapterLayout.new(b, b.load_chapter(c), cfg).run()
+	print("novel: %d chapters in %d ms" % [b.spine.size(), Time.get_ticks_msec() - t0])
+
+
+func importing(fx: String) -> void:
+	var r: Dictionary = Store.import_epub(fx + "/novel.epub")
+	check(r.ok, "import")
+	check(not Store.import_epub(fx + "/novel.epub").ok, "duplicate refused")
+	for bad: String in ["drm", "nobook", "broken", "missing"]:
+		var x: Dictionary = Store.import_epub(fx + "/%s.epub" % bad)
+		check(not x.ok and not x.message.is_empty(), bad + " refused: " + x.message)
+	check(DirAccess.get_files_at(Store.root + "books").size() == 6, "no leftovers")
+	Store.books[r.id].bookmarks.append({"chapter": 1, "offset": 5, "text": "t", "time": 0})
+	Store.touch()
+	Store.flush()
+	Store.books = {}
+	Store._load()
+	check(Store.books.size() == 6 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
+	Store.remove_book(r.id)
+	check(not FileAccess.file_exists(Store.book_file(r.id)), "removed")
+	check(Store.lookup("“Seeds!”") == "씨앗" and Store.lookup("Let’s") == "~하자" and Store.lookup("running").is_empty() == false and Store.lookup("zzz") == "", "dictionary")
+
+
+func sentences() -> void:
+	var t := "“Woof! Woof!”\nIt is 3.5 m. Go… “Yes.” End"
+	var out := []
+	var i := 0
+	while i < t.length():
+		var e := Speaker.sentence_end(t, i)
+		out.append(t.substr(i, e - i).strip_edges())
+		i = maxi(e, i + 1)
+	out = out.filter(func(s: String) -> bool: return not s.is_empty())
+	check(out == ["“Woof!", "Woof!”", "It is 3.5 m.", "Go…", "“Yes.”", "End"], "sentences %s" % [out])

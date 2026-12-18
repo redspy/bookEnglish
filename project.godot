@@ -1,0 +1,38 @@
+config_version=5
+
+[application]
+
+config/name="BookEnglish"
+config/description="EPUB reader with page-curl animation"
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/quit_on_go_back=false
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/low_processor_mode=true
+boot_splash/bg_color=Color(0.984, 0.953, 0.894, 1)
+boot_splash/show_image=false
+config/icon="res://assets/icon.svg"
+
+[audio]
+
+general/text_to_speech=true
+
+[autoload]
+
+Store="*res://scripts/store.gd"
+
+[display]
+
+window/size/viewport_width=520
+window/size/viewport_height=900
+window/handheld/orientation=6
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
