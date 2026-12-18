@@ -165,6 +165,11 @@ func importing(fx: String) -> void:
 	check(Store.books.size() == 7 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
 	Store.remove_book(r.id)
 	check(not FileAccess.file_exists(Store.book_file(r.id)), "removed")
+	Store.settings = {"margin": 40.0}
+	Store.touch()
+	Store.flush()
+	Store._load()
+	check(Store.setting("margin1_left") == 40.0 and Store.setting("margin2_right") == 40.0 and not Store.settings.has("margin"), "old margin setting is taken over")
 	check(Store.lookup("“Seeds!”") == "씨앗" and Store.lookup("Let’s") == "~하자" and Store.lookup("running").is_empty() == false and Store.lookup("zzz") == "", "dictionary")
 
 

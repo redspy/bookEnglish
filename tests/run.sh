@@ -23,5 +23,6 @@ run landscape --resolution 1280x760 res://tests/ui_test.tscn -- &
 run novel --resolution 520x900 res://tests/ui_test.tscn -- &
 wait # two batches: more at once would slow every part down
 for e in speech textbook exit_open exit_turned exit_closed; do run $e --resolution 520x900 res://tests/ui_test.tscn -- & done
+run margins --resolution 750x832 res://tests/ui_test.tscn -- &
 wait
-for n in unit portrait landscape novel speech textbook exit_open exit_turned exit_closed; do echo "== $n exit $(cat "$W/$n.code")"; grep -vE "^ok|WARNING: (Your video|1 RID|2 ObjectDB)|^ +at: (DisplayServerW|_free_rids|cleanup)|^Godot|^OpenGL|^$" "$W/$n.log" | head -${LINES_MAX:-25}; done
+for n in unit portrait landscape novel speech textbook margins exit_open exit_turned exit_closed; do echo "== $n exit $(cat "$W/$n.code")"; grep -vE "^ok|WARNING: (Your video|1 RID|2 ObjectDB)|^ +at: (DisplayServerW|_free_rids|cleanup)|^Godot|^OpenGL|^$" "$W/$n.log" | head -${LINES_MAX:-25}; done

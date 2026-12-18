@@ -454,13 +454,40 @@ func open_settings() -> void:
 	_slide(b, "블루라이트 줄이기", "warmth", 0.0, 1.0, 0.01, "")
 	_stepper(b, "줄 간격", "line_spacing", 0.1, 1.0, 2.6, "%.1f")
 	_stepper(b, "문단 간격", "paragraph_spacing", 0.1, 0.0, 2.0, "%.1f")
-	_stepper(b, "여백", "margin", 4, 8, 80, "%d")
+	_margins(b)
 	_switch(b, "양쪽 정렬", "justify")
 	_switch(b, "첫 줄 들여쓰기", "indent")
 	_switch(b, "가로 화면에서 두 쪽 보기", "two_pages")
 	_switch(b, "머리글과 쪽 번호 보기", "status_bar")
 	_switch(b, "읽는 동안 화면 켜 두기", "keep_awake")
 	_switch(b, "음량 단추로 책장 넘기기", "volume_keys")
+
+
+## Four margins for each way of viewing; opens on the view that is in use.
+func _margins(parent: Control) -> void:
+	const SIDES := {"left": "왼쪽", "right": "오른쪽", "top": "위", "bottom": "아래"}
+	var now := reader.flip.metrics.columns
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	parent.add_child(box)
+	var fill := func(columns: int, again: Callable) -> void:
+		Ui.clear(box)
+		var title := Ui.label("여백")
+		title.size_flags_horizontal = SIZE_EXPAND_FILL
+		var tabs: Array = [title]
+		for c: int in [1, 2]:
+			var b := Ui.button("한쪽 보기" if c == 1 else "두쪽 보기", func() -> void: again.call_deferred(c, again), "Primary" if c == columns else "")
+			b.add_theme_font_size_override("font_size", 14)
+			tabs.append(b)
+		box.add_child(Ui.row(tabs, 6))
+		var note := "두쪽 보기에서는 왼쪽과 오른쪽 여백이 각 쪽에 똑같이 들어갑니다." if columns == 2 else ""
+		if columns != now:
+			note = (note + " 지금 화면에는 보이지 않고, %s에서 적용됩니다." % ("한쪽 보기" if columns == 1 else "두쪽 보기")).strip_edges()
+		if not note.is_empty():
+			box.add_child(Ui.label(note, "Dim", true))
+		for side: String in SIDES:
+			_stepper(box, "    " + SIDES[side], "margin%d_%s" % [columns, side], 4, 0, 100, "%d")
+	fill.call(now, fill)
 
 
 func _setting_row(parent: Control, title: String, controls: Array) -> void:

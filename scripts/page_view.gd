@@ -20,15 +20,18 @@ class Spread:
 class Metrics:
 	var size := Vector2(400, 600)
 	var columns := 1
-	var margin := 24.0
+	var left := 24.0
+	var right := 24.0
 	var top := 44.0
 	var bottom := 40.0
+	var head_y := 18.0 ## top of the header line
+	var foot_y := 584.0 ## baseline of the footer line
 
 	func column_width() -> float:
 		return size.x / columns
 
 	func text_rect(column: int) -> Rect2:
-		return Rect2(column * column_width() + margin, top, column_width() - margin * 2.0, size.y - top - bottom)
+		return Rect2(column * column_width() + left, top, column_width() - left - right, size.y - top - bottom)
 
 
 var spread: Spread
@@ -65,8 +68,8 @@ func _draw() -> void:
 	head.add_string(spread.title, small, 12)
 	head.width = first.size.x * 0.85
 	head.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	head.draw(get_canvas_item(), Vector2(first.position.x, first.position.y - 28.0), dim)
-	var y := size.y - metrics.bottom + 26.0
+	head.draw(get_canvas_item(), Vector2(first.position.x, metrics.head_y), dim)
+	var y := metrics.foot_y
 	draw_string(small, Vector2(first.position.x, y), spread.footer_left, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, dim)
 	draw_string(small, Vector2(last.position.x, y), spread.footer_right, HORIZONTAL_ALIGNMENT_RIGHT, last.size.x, 12, dim)
 	draw_rect(Rect2(0, size.y - 3.0, size.x, 3.0), Color(fg, 0.08))
@@ -77,7 +80,8 @@ func _draw() -> void:
 func _ribbon() -> void:
 	if spread.bookmarked:
 		var x := size.x - 40.0
-		draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 18, 0), Vector2(x + 18, metrics.top - 8), Vector2(x + 9, metrics.top - 16), Vector2(x, metrics.top - 8)]), Color("e2574c"))
+		var tip := metrics.head_y + 20.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 18, 0), Vector2(x + 18, tip), Vector2(x + 9, tip - 8), Vector2(x, tip)]), Color("e2574c"))
 
 
 func _gutter(dark: bool) -> void:

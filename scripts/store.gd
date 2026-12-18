@@ -5,7 +5,10 @@ signal library_changed
 signal settings_changed
 
 const DEFAULTS := {
-	"theme": "paper", "day_theme": "paper", "font": "andika", "font_size": 21, "line_spacing": 1.5, "paragraph_spacing": 0.6, "margin": 26,
+	"theme": "paper", "day_theme": "paper", "font": "andika", "font_size": 21, "line_spacing": 1.5, "paragraph_spacing": 0.6,
+	# page margins, kept separately for the one-page and the two-page view
+	"margin1_left": 26, "margin1_right": 26, "margin1_top": 16, "margin1_bottom": 16,
+	"margin2_left": 26, "margin2_right": 26, "margin2_top": 16, "margin2_bottom": 16,
 	"indent": true, "justify": true, "brightness": 1.0, "warmth": 0.0, "flip": "curl", "flip_time": 0.6, "two_pages": true, "status_bar": true,
 	"keep_awake": true, "volume_keys": true, "auto_seconds": 20, "tts_rate": 0.8, "sort": "recent", "filter": "all",
 }
@@ -181,6 +184,10 @@ func _load() -> void:
 		push_warning("library.json is damaged; kept as library.json.broken")
 		return
 	settings = json.data.get("settings", {})
+	if settings.has("margin"): # up to 1.1.1 one value served all sides
+		for key: String in ["margin1_left", "margin1_right", "margin2_left", "margin2_right"]:
+			settings[key] = settings.margin
+		settings.erase("margin")
 	_known_builtins = json.data.get("builtins", [])
 	var all: Dictionary = json.data.get("books", {})
 	for id: String in all:

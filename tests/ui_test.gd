@@ -325,6 +325,49 @@ func speech() -> void:
 	r.stop_speech()
 
 
+func word_span(r: ReaderView, column: int) -> Vector2:
+	var o := r.flip.metrics.text_rect(column).position.x
+	var out := Vector2(INF, 0)
+	for w in r.current().layout.pages[r.page + column].words:
+		out = Vector2(minf(out.x, o + w.x), maxf(out.y, o + w.x + w.w))
+	return out
+
+
+func margins() -> void:
+	main.import_files(PackedStringArray([args.fixtures + "/novel.epub"]))
+	main.open_book(id_of("Long & Winding"))
+	await wait(0.6)
+	var r: ReaderView = main.reader
+	r.go_to(5, 3000)
+	check(r.flip.metrics.columns == 2, "two pages")
+	for k: Array in [["margin2_left", 48], ["margin2_right", 12], ["margin2_top", 60], ["margin2_bottom", 80], ["margin1_left", 8], ["margin1_right", 60]]:
+		Store.set_setting(k[0], k[1])
+	await wait(0.2)
+	var half: float = r.size.x / 2.0
+	for c in 2:
+		var s := word_span(r, c)
+		check(absf(s.x - c * half - 48.0) < 1.0 and absf((c + 1) * half - s.y - 12.0) < 1.0, "page %d margins: %s" % [c, s])
+	check(r.flip.metrics.text_rect(0).position.y == 90.0 and r.flip.metrics.bottom == 106.0, "top and bottom")
+	await shot("01-two")
+	r.menu.open_settings()
+	await wait(0.4)
+	var scroll: ScrollContainer = r.menu.find_children("*", "ScrollContainer", true, false)[0]
+	scroll.ensure_control_visible(find_button(r.menu, "두쪽 보기").get_parent().get_parent())
+	await wait(0.2)
+	await shot("02-settings")
+	var plus: Array = r.menu.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.icon == Ui.icon("plus"))
+	check(plus.size() >= 7, "steppers")
+	await click(r.menu, "한쪽 보기")
+	await shot("03-settings-one")
+	check(Store.setting("margin2_left") == 48, "views keep their own values")
+	main._go_back()
+	get_window().size = Vector2i(600, 900)
+	await wait(0.6)
+	var one := word_span(r, 0)
+	check(r.flip.metrics.columns == 1 and absf(one.x - 8.0) < 1.0 and absf(r.size.x - one.y - 60.0) < 1.0, "one page margins: %s" % one)
+	await shot("04-one")
+
+
 func textbook() -> void:
 	await shot("01-library")
 	main.open_book(id_of("I See a Cat"))

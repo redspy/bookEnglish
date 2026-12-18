@@ -7,7 +7,8 @@ signal closed
 signal message(text: String, action: String, on_action: Callable)
 signal moved
 
-const LAYOUT_KEYS := ["font", "font_size", "line_spacing", "paragraph_spacing", "margin", "indent", "justify", "two_pages", "status_bar"]
+const LAYOUT_KEYS := ["font", "font_size", "line_spacing", "paragraph_spacing", "indent", "justify", "two_pages", "status_bar",
+	"margin1_left", "margin1_right", "margin1_top", "margin1_bottom", "margin2_left", "margin2_right", "margin2_top", "margin2_bottom"]
 const CACHE_CHAPTERS := 5
 
 var id := ""
@@ -159,10 +160,17 @@ func relayout() -> void:
 	var m := flip.metrics
 	m.size = size
 	m.columns = 2 if Store.setting("two_pages") and size.x > size.y * 0.85 and size.x >= 680.0 else 1
-	m.margin = maxf(float(Store.setting("margin")), (m.column_width() - 760.0) / 2.0)
+	var side := "margin%d_" % m.columns
+	m.left = float(Store.setting(side + "left"))
+	m.right = float(Store.setting(side + "right"))
+	var spare := maxf(0.0, (m.column_width() - m.left - m.right - 760.0) / 2.0) # keep lines readable on wide screens
+	m.left += spare
+	m.right += spare
 	var bar: bool = Store.setting("status_bar")
-	m.top = (46.0 if bar else 22.0) + Ui.safe_top
-	m.bottom = (42.0 if bar else 22.0) + Ui.safe_bottom
+	m.top = float(Store.setting(side + "top")) + (30.0 if bar else 6.0) + Ui.safe_top
+	m.bottom = float(Store.setting(side + "bottom")) + (26.0 if bar else 6.0) + Ui.safe_bottom
+	m.head_y = 18.0 + Ui.safe_top
+	m.foot_y = size.y - 16.0 - Ui.safe_bottom
 	_cfg = ChapterLayout.Config.new()
 	_cfg.fonts = ReadingTheme.fonts(Store.setting("font"))
 	_cfg.size = int(Store.setting("font_size"))
