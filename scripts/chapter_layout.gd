@@ -192,7 +192,7 @@ func _paragraph(b: Chapter.Block) -> void:
 	if words.is_empty():
 		return
 	var left := minf(b.left * _cfg.size, _cfg.width * 0.35)
-	var width := _cfg.width - left
+	var width := _cfg.width - left - minf(b.right * _cfg.size, _cfg.width * 0.35)
 	var align := b.align
 	if align.is_empty() or align == "justify" or (align == "left" and b.heading == 0):
 		align = "justify" if _cfg.justify and b.heading == 0 else "left"

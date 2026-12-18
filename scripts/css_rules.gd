@@ -2,7 +2,7 @@ class_name CssRules
 extends RefCounted
 ## The subset of CSS a reflowing reader needs: element, class, id and descendant selectors.
 
-const KEEP := ["text-align", "text-indent", "font-weight", "font-style", "font-size", "font-variant", "text-decoration", "margin", "margin-left", "margin-top",
+const KEEP := ["text-align", "text-indent", "font-weight", "font-style", "font-size", "font-variant", "text-decoration", "margin", "margin-left", "margin-right", "margin-top",
 	"margin-bottom", "page-break-before", "break-before", "display", "vertical-align", "white-space", "text-transform"]
 
 var _by_key := {} # last simple selector -> [[compounds, declarations, order]]

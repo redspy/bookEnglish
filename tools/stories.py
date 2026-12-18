@@ -1,4 +1,4 @@
-"""Text and illustrations of the five built-in books (text lines are separated by |)."""
+"""Text and illustrations of the built-in books (text lines are separated by |, None = no picture)."""
 from art import *
 
 BEN = dict(hair="#5a3a22", shirt="#f4b740", pants="#39507a")
@@ -186,5 +186,19 @@ BOOKS = [
              ("Mom", "Mom gives him warm milk.|She gives him a big hug.|“I love you, Little Bear.”",
               lambda: svg(room("#f7dcb5", "#b98560", dots="#f0cd9c"), rug(400, 545, 300), bear(320, 555, 2.1, c="#8f5f3a", apron=True, eye="shut", arms=("down", "out")), bear(520, 555, 1.35, pj=PJ, arms=("front", "front"), eye="shut"), rc(499, 448, 42, 42, "#ffffff", 6), pa("M512 438q-8 -12 0 -22M528 438q-8 -12 0 -22", "none", "#ffffff", 4))),
              ("Good Night", "Little Bear is in bed again.|He closes his eyes.|Good night, Little Bear.", lambda: bedroom(*bear_in_bed("sleep"), zzz(300, 290))),
+         ]),
+    dict(slug="06-i-see-a-cat", title="I See a Cat", accent="#2f6f73",
+         desc="A first book with very short, easy words. No pictures.",
+         pages=[
+             ("A Cat", "I see a cat.|It is a big cat.|Hi, cat!", None),
+             ("A Dog", "I see a dog.|It is a big dog.|Hi, dog!", None),
+             ("Run", "The cat can run.|The dog can run.|I can run, too!", None),
+             ("Go Up", "The cat can go up.|Up, up, up!|Can the dog go up?|No!", None),
+             ("Go Down", "Go down, cat!|The cat is down.|Good cat!", None),
+             ("My Hat", "I see a hat.|It is a red hat.|It is my hat!", None),
+             ("In My Hat", "The cat is in my hat.|No, cat, no!|It is my hat!", None),
+             ("On My Bed", "The dog is on my bed.|No, dog, no!|It is my bed!", None),
+             ("We Sit", "Sit, cat, sit.|Sit, dog, sit.|I sit, too.|We sit.", None),
+             ("I Love You", "I see you, cat.|I see you, dog.|I love you!", None),
          ]),
 ]

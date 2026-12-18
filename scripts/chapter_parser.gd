@@ -17,6 +17,7 @@ class Frame:
 	var align := ""
 	var indent := -1.0
 	var left := 0.0
+	var right := 0.0
 	var top := 0.0
 	var bottom := 0.0
 	var heading := 0
@@ -103,6 +104,7 @@ func _open(tag: String, a: Dictionary) -> void:
 	f.align = parent.align
 	f.indent = parent.indent
 	f.left = parent.left
+	f.right = parent.right
 	f.pre = parent.pre
 	f.hidden = parent.hidden
 	f.upper = parent.upper
@@ -142,6 +144,7 @@ func _open(tag: String, a: Dictionary) -> void:
 			s.link = a.get("href", "")
 		"blockquote", "dd":
 			f.left += 1.5
+			f.right += 1.5 if tag == "blockquote" else 0.0
 			f.top = 0.4
 			f.bottom = 0.4
 		"pre":
@@ -290,6 +293,7 @@ func _begin(f: Frame) -> Chapter.Block:
 	_cur.align = f.align
 	_cur.indent = f.indent
 	_cur.left = f.left
+	_cur.right = f.right
 	_cur.heading = f.heading
 	_cur.top = _top
 	_cur.page_break = _break
@@ -374,14 +378,27 @@ func _apply(f: Frame, parent: Frame, d: Dictionary) -> void:
 				if not m.is_empty() and f.block:
 					f.top = clampf(_em(m[0]), 0.0, 3.0)
 					f.bottom = clampf(_em(m[2 if m.size() > 2 else 0]), 0.0, 3.0)
-					if m.size() > 1:
-						f.left = parent.left + clampf(_em(m[3 if m.size() > 3 else 1]), 0.0, 4.0)
+					var side := m[1 if m.size() > 1 else 0]
+					_side_margins(f, parent, m[3] if m.size() > 3 else side, side)
 			"margin-top":
 				f.top = clampf(_em(v), 0.0, 3.0)
 			"margin-bottom":
 				f.bottom = clampf(_em(v), 0.0, 3.0)
 			"margin-left":
-				f.left = parent.left + clampf(_em(v), 0.0, 4.0)
+				_side_margins(f, parent, v, "")
+			"margin-right":
+				_side_margins(f, parent, "", v)
+
+
+## Side margins of the whole page are left to the reader's own margin setting.
+func _side_margins(f: Frame, parent: Frame, left: String, right: String) -> void:
+	if f.tag in ["html", "body"]:
+		return
+	if not left.is_empty():
+		# list bullets need their room even when the style sheet removes the margin
+		f.left = parent.left + (1.4 if not f.list.is_empty() else 0.0) + clampf(_em(left), 0.0, 4.0)
+	if not right.is_empty():
+		f.right = parent.right + clampf(_em(right), 0.0, 4.0)
 
 
 func _em(v: String) -> float:

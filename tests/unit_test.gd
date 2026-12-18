@@ -20,6 +20,7 @@ func _ready() -> void:
 	builtins()
 	special(fx)
 	layouts(fx)
+	margins(fx)
 	importing(fx)
 	sentences()
 	print("%d checks, %d failed" % [count, fails])
@@ -52,8 +53,8 @@ func builtins() -> void:
 			for i in 10:
 				check(l.page_of(l.chapter.anchors["p%d" % (i + 1)]) == i, "%s anchor p%d" % [f, i + 1])
 		b.close()
-	check(files == 5, "five books")
-	check(Store.books.size() == 5, "five books installed")
+	check(files == 6, "six books")
+	check(Store.books.size() == 6, "six books installed")
 	for id: String in Store.books:
 		check(FileAccess.file_exists(Store.cover_file(id)), "cover picture")
 
@@ -129,6 +130,25 @@ func layouts(fx: String) -> void:
 	print("novel: %d chapters in %d ms" % [b.spine.size(), Time.get_ticks_msec() - t0])
 
 
+func margins(fx: String) -> void:
+	var b := EpubBook.new()
+	b.open(fx + "/novel.epub")
+	var ch := b.load_chapter(b.spine.size() - 1)
+	var sides := ch.blocks.map(func(x: Chapter.Block) -> Vector2: return Vector2(x.left, x.right))
+	check(sides == [Vector2(0, 0), Vector2(1, 1), Vector2(0, 2), Vector2(1.4, 0)], "side margins %s" % [sides])
+	var cfg := config(400, 2000, "literata", 20)
+	var l := ChapterLayout.new(b, ch, cfg)
+	l.run()
+	var bl := ch.blocks[1]
+	var low := INF
+	var high := 0.0
+	for w in l.pages[0].words:
+		if w.start >= bl.start and w.end < ch.blocks[2].start:
+			low = minf(low, w.x)
+			high = maxf(high, w.x + w.w)
+	check(absf(low - 20.0) < 0.6 and absf(high - 380.0) < 0.6, "equal space on both sides: %.1f to %.1f" % [low, high])
+
+
 func importing(fx: String) -> void:
 	var r: Dictionary = Store.import_epub(fx + "/novel.epub")
 	check(r.ok, "import")
@@ -136,13 +156,13 @@ func importing(fx: String) -> void:
 	for bad: String in ["drm", "nobook", "broken", "missing"]:
 		var x: Dictionary = Store.import_epub(fx + "/%s.epub" % bad)
 		check(not x.ok and not x.message.is_empty(), bad + " refused: " + x.message)
-	check(DirAccess.get_files_at(Store.root + "books").size() == 6, "no leftovers")
+	check(DirAccess.get_files_at(Store.root + "books").size() == 7, "no leftovers")
 	Store.books[r.id].bookmarks.append({"chapter": 1, "offset": 5, "text": "t", "time": 0})
 	Store.touch()
 	Store.flush()
 	Store.books = {}
 	Store._load()
-	check(Store.books.size() == 6 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
+	check(Store.books.size() == 7 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
 	Store.remove_book(r.id)
 	check(not FileAccess.file_exists(Store.book_file(r.id)), "removed")
 	check(Store.lookup("“Seeds!”") == "씨앗" and Store.lookup("Let’s") == "~하자" and Store.lookup("running").is_empty() == false and Store.lookup("zzz") == "", "dictionary")

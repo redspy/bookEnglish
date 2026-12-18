@@ -15,6 +15,7 @@ class Block:
 	var align := "" ## "", left, right, center, justify
 	var indent := -1.0 ## first line indent in em, -1 = reader's choice
 	var left := 0.0 ## left margin in em
+	var right := 0.0 ## right margin in em
 	var top := 0.0
 	var bottom := 0.0
 	var marker := "" ## list bullet

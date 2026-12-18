@@ -224,19 +224,6 @@ func portrait() -> void:
 		check(r.page == before + 1, "flip " + mode)
 	Store.set_setting("flip", "curl")
 	r.go_to(1, 0)
-	r.start_speech()
-	if r.speaker.available():
-		await wait(1.2)
-		check(r.speaker.playing and r._speech.x >= 0, "speech runs")
-		await shot("18-speech")
-		var t0 := Time.get_ticks_msec()
-		while r.page == 0 and Time.get_ticks_msec() - t0 < 20000:
-			await wait(0.2)
-		print("speech reached page %d after %d ms, sentence %s" % [r.page, Time.get_ticks_msec() - t0, r._speech])
-		check(r.page >= 1, "speech turns pages, page %d" % r.page)
-	else:
-		print("no voices installed, speech skipped")
-	r.stop_speech()
 	Store.set_setting("auto_seconds", 5)
 	r.set_auto_turn(true)
 	r._auto_left = 0.3
@@ -318,6 +305,41 @@ func novel() -> void:
 
 
 # short runs that look for trouble when the program ends
+func speech() -> void:
+	main.open_book(id_of("The Red Ball"))
+	await wait(0.6)
+	var r: ReaderView = main.reader
+	r.go_to(1, 0)
+	r.start_speech()
+	if r.speaker.available():
+		await wait(1.2)
+		check(r.speaker.playing and r._speech.x >= 0, "speech runs")
+		await shot("18-speech")
+		var t0 := Time.get_ticks_msec()
+		while r.page == 0 and Time.get_ticks_msec() - t0 < 20000:
+			await wait(0.2)
+		print("speech reached page %d after %d ms, sentence %s" % [r.page, Time.get_ticks_msec() - t0, r._speech])
+		check(r.page >= 1, "speech turns pages, page %d" % r.page)
+	else:
+		print("no voices installed, speech skipped")
+	r.stop_speech()
+
+
+func textbook() -> void:
+	await shot("01-library")
+	main.open_book(id_of("I See a Cat"))
+	await wait(0.6)
+	await shot("02-cover")
+	main.reader.next_page()
+	await wait(1.0)
+	check(main.reader.page_total() == 11, "11 pages")
+	await shot("03-page")
+	main.reader.go_to_page(5)
+	await shot("04-page")
+	var d: Dictionary = Store.books[id_of("I See a Cat")]
+	check(d.title == "I See a Cat" and not d.description.is_empty(), "metadata")
+
+
 func exit_none() -> void:
 	await wait(0.3)
 

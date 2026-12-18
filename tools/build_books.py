@@ -37,19 +37,24 @@ def text_path(s, cx, y, size, fill):
 
 
 def cover_svg(b):
-    inner = re.sub(r"^<svg[^>]*>|</svg>$", "", b["cover"]())
+    if "cover" not in b:  # text-only book: a plain cover with the title
+        inner = ""
+    else:
+        inner = re.sub(r"^<svg[^>]*>|</svg>$", "", b["cover"]())
     lines = [""]
     for w in b["title"].split():
         if len(lines[-1]) + len(w) > 11 and lines[-1]:
             lines.append("")
         lines[-1] = (lines[-1] + " " + w).strip()
+    plain = not inner
     s = ('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800">'
          f'<g transform="translate(-80 250) scale(.95)">{inner}</g>'
-         f'<rect x="0" y="0" width="600" height="272" fill="{b["accent"]}"/>')
+         f'<rect x="0" y="0" width="600" height="{800 if plain else 272}" fill="{b["accent"]}"/>')
     y = 150 if len(lines) == 1 else 112
+    y += 220 if plain else 0
     for i, l in enumerate(lines):
         s += text_path(l, 300, y + i * 84, 76, "#ffffff")
-    return s + text_path("Easy English", 300, 246 if len(lines) > 1 else 210, 26, "#fff3d6") + "</svg>"
+    return s + text_path("Easy English", 300, (246 if len(lines) > 1 else 210) + (220 if plain else 0), 26, "#fff3d6") + "</svg>"
 
 
 XH = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" '
@@ -62,6 +67,7 @@ section.page { page-break-before: always; break-before: page; }
 p.say { text-align: center; text-indent: 0; font-size: 1.25em; margin: 0.2em 0; }
 .cover { text-align: center; margin: 0; text-indent: 0; }
 """
+BIG = "p.big { text-align: center; text-indent: 0; font-size: 1.6em; margin: 0.4em 0; }\n"  # only for text-only books, so that the other files stay byte-identical
 
 
 def build(b):
@@ -69,14 +75,17 @@ def build(b):
     assert len(pages) == 10
     body = ""
     for i, (title, text, art) in enumerate(pages, 1):
-        files[f"images/p{i:02}.svg"] = art()
-        ps = "\n".join(f'<p class="say">{e(t)}</p>' for t in text.split("|"))
-        body += (f'<section class="page" id="p{i}">\n<p class="pic"><img src="images/p{i:02}.svg" alt="{e(title)}"/></p>\n'
+        pic = ""
+        if art:
+            files[f"images/p{i:02}.svg"] = art()
+            pic = f'<p class="pic"><img src="images/p{i:02}.svg" alt="{e(title)}"/></p>\n'
+        ps = "\n".join(f'<p class="{"say" if art else "big"}">{e(t)}</p>' for t in text.split("|"))
+        body += (f'<section class="page" id="p{i}">\n{pic}'
                  f'{ps}\n</section>\n')
     files["images/cover.svg"] = cover_svg(b)
     files["cover.xhtml"] = XH % (e(b["title"]), '<p class="cover"><img src="images/cover.svg" alt="Cover"/></p>')
     files["story.xhtml"] = XH % (e(b["title"]), body)
-    files["style.css"] = CSS
+    files["style.css"] = CSS + ("" if "cover" in b else BIG)
     items = [("cover.xhtml", "Cover")] + [(f"story.xhtml#p{i}", f"{i}. {p[0]}") for i, p in enumerate(pages, 1)]
     files["nav.xhtml"] = XH % ("Contents", '<nav epub:type="toc"><h1>Contents</h1><ol>'
                                + "".join(f'<li><a href="{h}">{e(t)}</a></li>' for h, t in items) + "</ol></nav>")
@@ -85,7 +94,7 @@ def build(b):
                         f'<head><meta name="dtb:uid" content="{uid}"/></head><docTitle><text>{e(b["title"])}</text></docTitle><navMap>'
                         + "".join(f'<navPoint id="n{i}" playOrder="{i}"><navLabel><text>{e(t)}</text></navLabel><content src="{h}"/></navPoint>'
                                   for i, (h, t) in enumerate(items, 1)) + "</navMap></ncx>")
-    svgs = "".join(f'<item id="img{i}" href="images/p{i:02}.svg" media-type="image/svg+xml"/>' for i in range(1, 11))
+    svgs = "".join(f'<item id="img{i}" href="images/p{i:02}.svg" media-type="image/svg+xml"/>' for i in range(1, 11) if pages[i - 1][2])
     files["content.opf"] = f'''<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="en">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">

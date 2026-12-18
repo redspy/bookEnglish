@@ -39,11 +39,13 @@ def novel():
 <p>한국어 문장도 잘 보여야 합니다. 띄어쓰기에서 줄이 바뀝니다.</p><p>日本語の文章は、どこでも改行できます。</p><blockquote><p>quoted</p></blockquote><hr/><p>line one<br/>line two</p>
 <img src="../img/a%20b.png" alt="2 > 1"/><p>''' + "x" * 400 + '''</p><p>unclosed <b>tag<p>next</p><p id="fn1">Footnote text.</p></body></html>'''
     f["OPS/text/special.html"] = special
+    f["OPS/text/margins.html"] = ('<html><head><style>body { margin: 0 2em 0 3em } .in { margin: 0 1em } .one { margin-right: 2em } ul { margin: 0 }</style></head><body>'
+                                  f'<p>{para()}</p><div class="in"><p>{para()}</p></div><p class="one">{para()}</p><ul><li>item</li></ul></body></html>')
     f["OPS/text/empty.html"] = "<html><body></body></html>"
     f["OPS/img/a b.png"] = png(400, 300)
     f["OPS/s.css"] = "/* c */ @import 'x'; p { text-indent: 1em } @media print { p { display:none } } h2 { text-align: center; page-break-before: always }"
     ids = [f"ch {i}.html" for i in range(1, n + 1)]
-    order = ["empty.html", "special.html"] + ids
+    order = ["empty.html", "special.html"] + ids + ["margins.html"]
     f["OPS/c.opf"] = ('<package xmlns:opf="o" version="2.0"><metadata xmlns:dc="d"><dc:title>Long &amp; Winding</dc:title><dc:creator>A. Writer</dc:creator><dc:creator>B. Writer</dc:creator><dc:language>en</dc:language>'
                       '<dc:description>&lt;p&gt;A &lt;b&gt;test&lt;/b&gt;&lt;/p&gt;</dc:description><meta name="cover" content="cv"/></metadata><manifest><item id="ncx" href="t.ncx" media-type="application/x-dtbncx+xml"/><item id="cv" href="img/a%20b.png" media-type="image/png"/>'
                       + "".join(f'<item id="i{k}" href="text/{h.replace(" ", "%20")}" media-type="application/xhtml+xml"/>' for k, h in enumerate(order)) + '</manifest><spine toc="ncx">' + "".join(f'<itemref idref="i{k}"/>' for k in range(len(order))) + "</spine></package>")
