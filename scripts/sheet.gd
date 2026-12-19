@@ -1,6 +1,6 @@
 class_name Sheet
 extends Control
-## Modal panel: slides up from the bottom, in from the left ("side"), or sits near the top ("dialog").
+## Modal panel: slides up from the bottom, in from the left ("side"), sits near the top ("dialog") or fills the screen ("full").
 
 signal closed
 
@@ -37,7 +37,7 @@ func _build(title: String) -> void:
 			style.corner_radius_top_left = 20
 			style.corner_radius_top_right = 20
 			style.content_margin_bottom = 16 + Ui.safe_bottom
-		"side":
+		"side", "full":
 			style.content_margin_top = 12 + Ui.safe_top
 			style.content_margin_bottom = 8 + Ui.safe_bottom
 		_:
@@ -84,6 +84,10 @@ func add_fixed(c: Control) -> void:
 	v.move_child(c, _scroll.get_index())
 
 
+func scroll_to_top() -> void:
+	_scroll.scroll_vertical = 0
+
+
 func close() -> void:
 	if _closing:
 		return
@@ -100,6 +104,9 @@ func _arrange() -> void:
 		"side":
 			_panel.position = Vector2.ZERO
 			_panel.size = Vector2(minf(size.x * 0.88, 420.0), size.y)
+		"full":
+			_panel.position = Vector2.ZERO
+			_panel.size = size
 		"bottom":
 			_scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, size.y * 0.62)
 			_panel.size = Vector2(w, 0)

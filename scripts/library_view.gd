@@ -4,6 +4,7 @@ extends Control
 
 signal open_requested(id: String)
 signal import_requested
+signal free_requested
 
 const FILTERS := {"all": "전체", "reading": "읽는 중", "favorite": "즐겨찾기", "done": "다 읽음"}
 const SORTS := {"recent": "최근 읽은 순", "title": "제목 순", "author": "지은이 순", "added": "추가한 순"}
@@ -46,6 +47,7 @@ func rebuild() -> void:
 	var title := Ui.label("내 서재", "Title")
 	title.add_theme_font_size_override("font_size", 24)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # gives way on narrow screens
 	_search = LineEdit.new()
 	_search.placeholder_text = "제목이나 지은이로 찾기"
 	_search.clear_button_enabled = true
@@ -59,7 +61,8 @@ func rebuild() -> void:
 		Ui.icon_button("search", "책 찾기", _toggle_search),
 		Ui.icon_button("sort", "정렬", _open_sort),
 		Ui.icon_button("moon" if not Ui.dark else "sun", "밝은 화면 / 어두운 화면", _toggle_dark),
-		Ui.button("가져오기", func() -> void: import_requested.emit(), "Primary", "plus")], 4))
+		Ui.icon_button("globe", "무료 책", func() -> void: free_requested.emit()),
+		Ui.button("가져오기", func() -> void: import_requested.emit(), "Primary", "plus")], 0))
 	head.add_child(_search)
 	_bar.add_child(head)
 	var scroll := ScrollContainer.new()
@@ -105,7 +108,7 @@ func _fill() -> void:
 	if ids.is_empty():
 		_list.add_child(_empty_note())
 		return
-	var width := size.x - 36.0
+	var width := size.x - 36.0 - 8.0 # margins and scroll bar
 	var columns := maxi(2, int(width / 170.0))
 	var cell := floorf((width - 16.0 * (columns - 1)) / columns)
 	var grid := GridContainer.new()

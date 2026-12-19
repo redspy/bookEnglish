@@ -9,6 +9,8 @@ Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어책 6권(각 10쪽
 - Windows: `godot --headless --path . --export-release Windows build/BookEnglish.exe`
 - 테스트: `GODOT=<godot 콘솔 실행 파일> bash tests/run.sh <작업 폴더>`
 
+서재의 지구본 단추(무료 책)에서 [Project Gutenberg](https://www.gutenberg.org)의 책을 찾아 바로 내려받을 수 있습니다.
+
 ## 크레마용 앱
 
 `crema/`에는 전자잉크 단말기(크레마 사운드, Android 4.2 이상)에서 쓰는 앱이 따로 있습니다. Godot은 Android 7 이상에서만 돌기 때문에 Java로 새로 만들었고, EPUB을 읽고 쪽을 나누는 규칙은 같습니다. 책장 넘김 효과와 소리 내어 읽기는 없습니다.
@@ -38,6 +40,7 @@ Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어책 6권(각 10쪽
 - `scripts/flip_view.gd`, `shaders/page_flip.gdshader`: 책장 넘김 효과
 - `scripts/reader_view.gd`, `reader_menu.gd`: 읽기 화면, `library_view.gd`: 서재, `store.gd`: 저장
 - `tools/build_books.py`: 기본 책 생성기. 글과 그림은 `tools/stories.py`, 낱말 뜻은 `assets/dict.json`
+- `scripts/free_books.gd`, `catalog.gd`: 무료 책 찾기와 내려받기
 - `scripts/speaker.gd`: 소리 내어 읽기. Android 앱에는 인터넷 없이 쓰는 목소리가 들어 있고(`tools/voice`), Windows에서는 컴퓨터에 설치된 음성을 씁니다.
 
 앱 안의 목소리는 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) 모델(OpenRAIL-M, 사용 조건은 `tools/voice/LICENSE-model.txt`)과 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)(Apache 2.0)로 컴퓨터가 만든 음성입니다. 크기가 커서 저장소에는 넣지 않았으며, 처음 빌드할 때 약 170 MB를 내려받습니다.

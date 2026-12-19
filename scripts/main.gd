@@ -16,6 +16,7 @@ func _ready() -> void:
 	library = LibraryView.new()
 	library.open_requested.connect(open_book)
 	library.import_requested.connect(_choose_files)
+	library.free_requested.connect(func() -> void: FreeBooks.open(self).read_requested.connect(open_book))
 	add_child(library)
 	Store.settings_changed.connect(_on_settings)
 	get_window().files_dropped.connect(import_files)

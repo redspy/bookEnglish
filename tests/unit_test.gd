@@ -25,6 +25,7 @@ func _ready() -> void:
 	first_lines(fx)
 	importing(fx)
 	sentences()
+	catalog()
 	print("%d checks, %d failed" % [count, fails])
 	get_tree().quit(1 if fails else 0)
 
@@ -236,3 +237,21 @@ func sentences() -> void:
 		i = maxi(e, i + 1)
 	out = out.filter(func(s: String) -> bool: return not s.is_empty())
 	check(out == ["“Woof!", "Woof!”", "It is 3.5 m.", "Go…", "“Yes.”", "End"], "sentences %s" % [out])
+
+
+## Shortened answers of Project Gutenberg.
+func catalog() -> void:
+	var l := Catalog.listing("<?xml version=\"1.0\"?><feed xmlns=\"a\"><title>Books</title><link rel=\"next\" href=\"/ebooks/search.opds/?query=a&amp;start_index=26\"/>"
+		+ "<entry><title>The Fables\r\n</title><content type=\"text\">A &amp; B</content><link rel=\"subsection\" href=\"/ebooks/12.opds\"/><link type=\"image/png\" href=\"data:image/png;base64,ab+/=\"/></entry>"
+		+ "<entry><title>Tales</title><content type=\"text\">3103 downloads</content><link href=\"/ebooks/13.opds\"/></entry>"
+		+ "<entry><title>No records found.</title><content type=\"text\">x</content></entry></feed>")
+	check(l == {"entries": [{"title": "The Fables", "author": "A & B", "href": "/ebooks/12.opds"}, {"title": "Tales", "author": "", "href": "/ebooks/13.opds"}],
+		"next": "/ebooks/search.opds/?query=a&start_index=26"}, "list of free books %s" % l)
+	var link := "<link type=\"application/epub+zip\" rel=\"http://opds-spec.org/acquisition\" length=\"%d\" href=\"https://x/1.%s\"/>"
+	var b := Catalog.book("<feed><title>T by A</title><entry><title>T</title><content><div><p>Summary: Good. (This is an automatically generated summary.)</p>"
+		+ "<p>Reading Level: Reading ease score: 72.4 (7th grade).</p><p>Author: Potter, B., 1866-1943</p><p>Language: English</p></div></content><rights>Public domain in the USA.</rights>"
+		+ link % [5, "epub.noimages"] + "<link rel=\"http://opds-spec.org/image\" href=\"https://x/c.jpg\"/></entry><entry><title>T</title>" + link % [2048, "epub3.images"] + link % [7, "epub.images"] + "</entry></feed>")
+	check(b == {"title": "T", "author": "Potter, B., 1866-1943", "summary": "Good.", "language": "English", "rights": "Public domain in the USA.", "cover": "https://x/c.jpg",
+		"ease": 72.4, "epub": "https://x/1.epub3.images", "size": 2048, "pictures": true}, "page of a free book %s" % b)
+	check(Catalog.book("<feed><entry><title>Sound only</title></entry></feed>").is_empty(), "book without EPUB")
+	check(Catalog.ease_name(95) == "매우 쉬움" and Catalog.ease_name(72.4) == "조금 쉬움" and Catalog.ease_name(10) == "매우 어려움", "reading ease")

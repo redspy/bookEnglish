@@ -680,3 +680,104 @@ func exit_closed() -> void:
 	await exit_turned()
 	main.close_book()
 	await wait(0.5)
+
+
+## Answers like Project Gutenberg, from this computer.
+class FakeSite extends Node:
+	var server := TCPServer.new()
+	var pages := {} # path -> bytes
+	var asked := PackedStringArray()
+	var _open := []
+
+	func _process(_delta: float) -> void:
+		while server.is_connection_available():
+			_open.append([server.take_connection(), ""])
+		for c: Array in _open.duplicate():
+			var s: StreamPeerTCP = c[0]
+			s.poll()
+			if s.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+				_open.erase(c)
+				continue
+			if s.get_available_bytes() > 0:
+				c[1] += s.get_utf8_string(s.get_available_bytes())
+			if not (c[1] as String).contains("\r\n\r\n"):
+				continue
+			var path := (c[1] as String).get_slice(" ", 1)
+			c[1] = ""
+			asked.append(path)
+			var data: PackedByteArray = pages.get(path, PackedByteArray())
+			s.put_data(("HTTP/1.1 %s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % ["200 OK" if pages.has(path) else "404 Not Found", data.size()]).to_utf8_buffer())
+			s.put_data(data)
+
+
+func free_books() -> void:
+	var web := FakeSite.new()
+	add_child(web)
+	check(web.server.listen(0, "127.0.0.1") == OK, "test server")
+	FreeBooks.site = "http://127.0.0.1:%d" % web.server.get_local_port()
+	var entry := "<entry><title>%s</title><content type=\"text\">%s</content><link href=\"/ebooks/%d.opds\"/></entry>"
+	var first := "<feed><link rel=\"next\" href=\"/more\"/>"
+	for i in 25:
+		first += entry % ["Book %d with a rather long name that does not fit on one line of a phone" % i if i % 5 == 1 else "Book %d" % i, "" if i == 3 else "Some Writer", i + 1]
+	web.pages[FreeBooks.SHELVES.values()[0]] = (first + "</feed>").to_utf8_buffer()
+	web.pages["/more"] = ("<feed>" + entry % ["The Last One", "X", 99] + "</feed>").to_utf8_buffer()
+	web.pages["/ebooks/search.opds/?query=long%20%26%20winding%20l.en"] = ("<feed>" + entry % ["Long & Winding".xml_escape(), "A. Writer", 7] + entry % ["Broken", "B", 8] + "</feed>").to_utf8_buffer()
+	web.pages["/ebooks/search.opds/?query=nothing%20l.en"] = "<feed><entry><title>No records found.</title></entry></feed>".to_utf8_buffer()
+	var page := "<feed><entry><title>Long &amp; Winding</title><content><p>Author: Writer, A., 1850-1910</p><p>Language: English</p><p>Reading Level: Reading ease score: 85.0 (6th grade).</p><p>Summary: " + "A story about a long road. ".repeat(12) + "</p></content><rights>Public domain in the USA.</rights><link type=\"application/epub+zip\" rel=\"http://opds-spec.org/acquisition\" length=\"90000\" href=\"/%s\"/></entry></feed>"
+	web.pages["/ebooks/7.opds"] = (page % "7.epub3.images").to_utf8_buffer()
+	web.pages["/ebooks/8.opds"] = (page % "8.epub3.images").to_utf8_buffer()
+	web.pages["/7.epub3.images"] = FileAccess.get_file_as_bytes(args.fixtures + "/novel.epub")
+	web.pages["/8.epub3.images"] = FileAccess.get_file_as_bytes(args.fixtures + "/broken.epub")
+	await click(main, "무료 책")
+	await wait(0.5)
+	check(sheets() == 1 and find_button(main, "Book 3") != null, "list of a shelf")
+	await shot("01-list")
+	var more := find_button(main, "더 보기")
+	check(more != null, "more button")
+	more.pressed.emit()
+	await wait(0.4)
+	check(find_button(main, "The Last One") != null and find_button(main, "Book 3") != null and find_button(main, "더 보기") == null, "more books are added below")
+	await click(main, "동화와 신화")
+	await wait(0.4)
+	check(find_button(main, "다시 하기") != null and find_button(main, "Book 3") == null, "an error can be tried again")
+	var field: LineEdit = main.find_children("*", "FreeBooks", true, false)[0]._field
+	field.text = "nothing"
+	field.text_submitted.emit(field.text)
+	await wait(0.4)
+	check(find_button(main, "No records found.") == null and find_button(main, "다시 하기") == null, "nothing found")
+	await shot("02-nothing")
+	field.text = " long & winding "
+	await click(main, "무료 책 찾기")
+	await wait(0.4)
+	await click(main, "Broken")
+	await wait(0.3)
+	await click(main, "서재에 넣기")
+	await wait(0.6)
+	check(find_button(main, "지금 읽기") == null and find_button(main, "다시 하기") != null and Store.books.size() == 6, "a damaged book is refused")
+	main._go_back()
+	await wait(0.2)
+	check(sheets() == 1, "back closes only the book's page")
+	await click(main, "Long & Winding")
+	await wait(0.3)
+	await shot("03-book")
+	await click(main, "서재에 넣기")
+	await wait(0.6)
+	check(Store.books.size() == 7 and not FileAccess.file_exists(Store.book_file("download") + ".part"), "downloaded to the shelf")
+	await shot("04-added")
+	await click(main, "지금 읽기")
+	await wait(0.6)
+	check(sheets() == 0 and main.reader != null and Store.books[id_of("Long & Winding")].opened > 0.0, "reads the new book")
+	main.close_book()
+	web.server.stop()
+	FreeBooks.site = "http://nowhere.invalid"
+	await wait(0.4)
+	var bar := find_button(main, "가져오기").get_global_rect()
+	check(bar.end.x <= main.size.x - 13.0, "the bar of the shelf fits, ends at %.0f of %.0f" % [bar.end.x, main.size.x])
+	await click(main, "무료 책")
+	check(sheets() == 1, "opens again")
+	var from := Time.get_ticks_msec()
+	while find_button(main, "다시 하기") == null and Time.get_ticks_msec() - from < 15000:
+		await wait(0.2)
+	check(find_button(main, "다시 하기") != null, "message without internet after %d ms" % (Time.get_ticks_msec() - from))
+	await shot("05-offline")
+	main._go_back()
