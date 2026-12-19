@@ -343,6 +343,69 @@ func speech() -> void:
 	r.stop_speech()
 
 
+## The voice is silent while a page turns between sentences, and a sentence that runs on finds the new page in place.
+func speech_turns() -> void:
+	main.import_files(PackedStringArray([args.fixtures + "/novel.epub"]))
+	var books := {"between": "The Red Ball", "within": "Long & Winding"}
+	for kind: String in books:
+		main.open_book(id_of(books[kind]))
+		await wait(0.3)
+		if not main.reader.speaker.available():
+			print("no voices installed, speech skipped")
+			return
+		var edge := page_edge(main.reader, kind)
+		check(not edge.is_empty(), "page edge %s sentences found" % kind)
+		if not edge.is_empty():
+			await speak_over(main.reader, kind, edge)
+		main.close_book()
+		await wait(0.1)
+
+
+## [chapter, start of the last sentence on a page, start of the next page]
+func page_edge(r: ReaderView, kind: String) -> Array:
+	for c in r.book.spine.size():
+		var l := r.layout_of(c)
+		var text := l.chapter.text
+		for p in range(1, l.pages.size()):
+			var edge: int = l.pages[p].start
+			var from := 0
+			while from < edge:
+				var e := Speaker.sentence_end(text, from)
+				var next := maxi(e, from + 1)
+				while next < text.length() and text.unicode_at(next) <= 32:
+					next += 1
+				if next >= edge and from >= l.pages[p - 1].start and edge - from > 12 and edge - from < 150 and (e <= edge if kind == "between" else e - edge > 8):
+					return [c, from, edge]
+				from = next
+	return []
+
+
+func speak_over(r: ReaderView, kind: String, at: Array) -> void:
+	r.go_to(at[0], at[1])
+	await wait(0.2)
+	var first := r.page
+	var edge: int = at[2]
+	var times := [0, 0] # when the new page lay flat, when the voice got there
+	r.speaker.word_reached.connect(func(offset: int) -> void:
+		if offset >= edge and times[1] == 0:
+			times[1] = Time.get_ticks_msec())
+	r._speech_chapter = r.chapter
+	r.speaker.play(r.current().layout.chapter.text, at[1])
+	var silent := true
+	var t0 := Time.get_ticks_msec()
+	while 0 in times and Time.get_ticks_msec() - t0 < 20000:
+		await get_tree().process_frame
+		if r.page > first and times[0] == 0:
+			times[0] = Time.get_ticks_msec()
+		if r.flip.busy and r.speaker._start >= edge and not r.speaker._waiting:
+			silent = false
+	r.stop_speech()
+	print("%s sentences, %s: the voice came %d ms after the page" % [kind, at, times[1] - times[0]])
+	check(not 0 in times, "page and voice arrive, %s" % kind)
+	check(silent, "no new sentence while the page turns, %s" % kind)
+	check(times[1] - times[0] > (0 if kind == "between" else -350), "the page is there in time, %s" % kind)
+
+
 func word_span(r: ReaderView, column: int) -> Vector2:
 	var o := r.flip.metrics.text_rect(column).position.x
 	var out := Vector2(INF, 0)

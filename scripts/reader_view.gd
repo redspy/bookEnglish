@@ -88,6 +88,7 @@ func _ready() -> void:
 	_handles.mouse_filter = MOUSE_FILTER_IGNORE
 	_handles.draw.connect(_draw_handles)
 	add_child(_handles)
+	speaker.hold = func() -> bool: return flip.busy # the voice waits for the page
 	add_child(speaker)
 	speaker.sentence_started.connect(_on_sentence)
 	speaker.word_reached.connect(_on_spoken_word)
@@ -157,6 +158,8 @@ func _process(delta: float) -> void:
 		_start_selection()
 	if not flip.busy and _state == "" and not _prepare_neighbour() and not indexed:
 		_index_step()
+	if speaker.playing:
+		_follow_speech()
 	if auto_turn and not flip.busy and not menu.shown and get_tree().get_nodes_in_group("sheet").is_empty():
 		_auto_left -= delta
 		if _auto_left <= 0.0:
@@ -845,22 +848,26 @@ func stop_speech() -> void:
 	menu.update_player()
 
 
-func _follow_speech(offset: int) -> void:
+## Turns the page before a sentence of the next one, or within a sentence that runs on
+## so early that the new page lies flat when the voice gets there.
+func _follow_speech() -> void:
 	var s := current()
-	if _speech_chapter == s.chapter and offset >= _spread_end(s) and not flip.busy:
+	if s == null or _speech_chapter != s.chapter or flip.busy or speaker.paused:
+		return
+	var end := _spread_end(s)
+	if _speech.x >= end or speaker.time_until(end) <= flip.turn_time() + 0.2: # a little spare for painting the page
 		next_page()
 
 
 func _on_sentence(start: int, end: int) -> void:
 	_speech = Vector2i(start, end)
 	_speech_word = -1
-	_follow_speech(start)
+	_follow_speech()
 	_update_marks()
 
 
 func _on_spoken_word(offset: int) -> void:
 	_speech_word = offset
-	_follow_speech(offset)
 	_update_marks()
 
 

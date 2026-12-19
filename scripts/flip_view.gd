@@ -154,6 +154,11 @@ func finish_now() -> void:
 		_end(_will_finish)
 
 
+## Seconds that turn() takes.
+func turn_time() -> float:
+	return 0.0 if Store.setting("flip") == "none" else float(Store.setting("flip_time"))
+
+
 func turn(target: PageView.Spread, forward: bool) -> void:
 	begin(target, forward)
 	release(true)
