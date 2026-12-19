@@ -90,6 +90,7 @@ func parse(book: EpubBook, path: String) -> Chapter:
 			Markup.CLOSE:
 				_close(tag)
 	_finish()
+	_mark_first()
 	_ch.text = "\n".join(_parts)
 	return _ch
 
@@ -279,6 +280,36 @@ func _text(s: String) -> void:
 	_space = trail
 
 
+## Many books leave the first paragraph below a title without an indent. In a chapter whose other
+## paragraphs are indented the reader expects one there as well.
+func _mark_first() -> void:
+	var indented := false
+	for b in _ch.blocks:
+		indented = indented or (b.indent != 0.0 and b.top >= 0.0 and _is_prose(b))
+	if not indented:
+		return
+	for i in range(1, _ch.blocks.size()):
+		_ch.blocks[i].first = _is_prose(_ch.blocks[i]) and _is_title(_ch.blocks[i - 1])
+
+
+func _is_prose(b: Chapter.Block) -> bool:
+	return b.image.is_empty() and not b.rule and not b.pre and b.marker.is_empty() and not b.align in ["center", "right"] and not _is_title(b)
+
+
+## A heading, or a short line that is set entirely in bold or large letters.
+func _is_title(b: Chapter.Block) -> bool:
+	if b.heading > 0:
+		return true
+	if not b.image.is_empty() or b.rule or b.pre or not b.marker.is_empty():
+		return false
+	var length := 0
+	for r: Array in b.runs:
+		length += (r[0] as String).length()
+		if not (r[0] as String).strip_edges().is_empty() and not r[1].bold and r[1].scale < 1.15:
+			return false
+	return length > 0 and length <= 80
+
+
 func _append(s: String, f: Frame) -> void:
 	if _cur == null:
 		_begin(f)
@@ -292,6 +323,7 @@ func _begin(f: Frame) -> Chapter.Block:
 	_cur.start = _length
 	_cur.align = f.align
 	_cur.indent = f.indent
+	_cur.pre = f.pre
 	_cur.left = f.left
 	_cur.right = f.right
 	_cur.heading = f.heading

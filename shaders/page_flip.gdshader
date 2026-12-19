@@ -14,8 +14,15 @@ uniform float axis = 0.0; // position of the fold along dir
 uniform float radius = 1.0; // radius of the paper roll
 uniform vec4 paper = vec4(1.0);
 
-bool on_sheet(vec2 q) {
-	return q.x >= spine && q.x <= size.x && q.y >= 0.0 && q.y <= size.y;
+// How much of a pixel the sheet covers; slanted edges stay smooth.
+float cover(vec2 q, float px) {
+	vec2 e = min(q, size - q);
+	return q.x < spine ? 0.0 : clamp(min(size.x - q.x, e.y) / px + 0.5, 0.0, 1.0);
+}
+
+// Distance from the sheet, 0 on it.
+float off_sheet(vec2 q) {
+	return length(max(max(vec2(spine, 0.0) - q, q - size), vec2(0.0)));
 }
 
 vec3 under(vec2 q) {
@@ -29,34 +36,30 @@ vec3 back_side(vec2 q) {
 	return mix(paper.rgb * 0.97, texture(tex_from, q / size).rgb, 0.10); // show-through
 }
 
-vec3 curl(vec2 q) {
+vec3 curl(vec2 q, float px) {
 	float r = max(radius, 0.01);
 	float s = dot(q, dir) - axis;
-	if (s > r) {
-		float shade = exp(-(s - r) / (r * 0.7 + 6.0)) * 0.38;
-		return under(q) * (1.0 - shade);
-	}
+	float lift = smoothstep(0.0, 0.08, progress) * (1.0 - smoothstep(0.92, 1.0, progress));
 	if (s > 0.0) {
 		float th = asin(clamp(s / r, 0.0, 1.0));
-		vec2 q_back = q + dir * (r * (PI - th) - s);
-		if (on_sheet(q_back)) {
-			return back_side(q_back) * (0.72 + 0.28 * cos(th * 0.95));
+		// the roll darkens the page below it, but only where there is paper in the roll
+		float near = 1.0 - smoothstep(0.0, r * 0.8 + 8.0, off_sheet(q + dir * (r * th - s)));
+		float shade = s > r ? exp(-(s - r) / (r * 0.7 + 6.0)) : 1.0;
+		vec3 c = under(q) * (1.0 - 0.38 * shade * near);
+		if (s < r) {
+			vec2 q_front = q + dir * (r * th - s);
+			c = mix(c, texture(tex_from, q_front / size).rgb * (0.62 + 0.38 * cos(th)), cover(q_front, px));
+			vec2 q_back = q + dir * (r * (PI - th) - s);
+			float shine = exp(-pow((th - 0.45) / 0.22, 2.0)) * 0.07 * lift; // light on the bend
+			c = mix(c, back_side(q_back) * (0.72 + 0.28 * cos(th * 0.95) + shine), cover(q_back, px));
 		}
-		vec2 q_front = q + dir * (r * th - s);
-		if (on_sheet(q_front)) {
-			return texture(tex_from, q_front / size).rgb * (0.62 + 0.38 * cos(th));
-		}
-		return under(q) * 0.66;
+		return c;
 	}
 	vec2 q_back = q + dir * (PI * r - 2.0 * s);
-	if (on_sheet(q_back)) {
-		float gloss = exp(s / (r * 1.2 + 4.0)) * 0.05;
-		return back_side(q_back) * (1.0 - gloss);
-	}
-	vec3 c = texture(tex_from, q / size).rgb;
-	vec2 over = max(max(vec2(spine, 0.0) - q_back, q_back - size), vec2(0.0));
-	float shade = exp(-length(over) / 14.0) * 0.26 * smoothstep(0.0, 0.08, progress) * (1.0 - smoothstep(0.92, 1.0, progress));
-	return c * (1.0 - shade);
+	float shade = exp(-off_sheet(q_back) / (7.0 + r * 0.3)) * 0.26 * lift;
+	vec3 c = texture(tex_from, q / size).rgb * (1.0 - shade);
+	float gloss = exp(s / (r * 1.2 + 4.0)) * 0.05;
+	return mix(c, back_side(q_back) * (1.0 - gloss), cover(q_back, px));
 }
 
 void fragment() {
@@ -71,7 +74,7 @@ void fragment() {
 	} else if (mode == 3) {
 		c = mix(texture(tex_from, UV).rgb, texture(tex_to, UV).rgb, smoothstep(0.0, 1.0, progress));
 	} else if (mode == 4) {
-		c = curl(q);
+		c = curl(q, max(length(dFdx(q)), 0.001));
 	} else {
 		c = texture(tex_from, UV).rgb;
 	}

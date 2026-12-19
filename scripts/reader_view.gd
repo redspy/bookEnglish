@@ -755,7 +755,7 @@ func _pointer_move(pos: Vector2, speed: float) -> void:
 			else:
 				_state = "ignore"
 		"flip":
-			_drag(d)
+			flip.drag(pos)
 		"bright":
 			var b := clampf(float(Store.setting("brightness")) + (_press.y - pos.y) / size.y, 0.1, 1.0)
 			_press = pos
@@ -775,13 +775,8 @@ func _start_drag(d: Vector2) -> void:
 		_state = "ignore"
 		return
 	_state = "flip"
-	flip.begin(s, _forward, _press.y > size.y * 0.35)
-	_drag(d)
-
-
-func _drag(d: Vector2) -> void:
-	var amount := (-d.x if _forward else d.x) / (size.x * 0.92)
-	flip.drag_to(amount, clampf(0.35 + absf(d.y) / size.y * 3.0, 0.2, 1.8))
+	flip.begin(s, _forward, _press)
+	flip.drag(_pos)
 
 
 func _pointer_up(pos: Vector2) -> void:
@@ -797,7 +792,7 @@ func _pointer_up(pos: Vector2) -> void:
 			var way := _press.x - pos.x if _forward else pos.x - _press.x
 			var quick := Time.get_ticks_msec() - _press_ms < 350 or toward > 120.0
 			# a short flick is enough; a slow drag has to go a little further; moving back cancels
-			flip.release(toward > -120.0 and way > (16.0 if quick else minf(size.x * 0.12, 60.0)))
+			flip.release(toward > -120.0 and way > (16.0 if quick else minf(size.x * 0.12, 60.0)), absf(_speed))
 		"select":
 			_end_selection()
 

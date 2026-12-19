@@ -201,8 +201,8 @@ func _paragraph(b: Chapter.Block) -> void:
 	if align.is_empty() or align == "justify" or (align == "left" and b.heading == 0):
 		align = "justify" if _cfg.justify and b.heading == 0 else "left"
 	var indent := 0.0
-	if b.heading == 0 and b.marker.is_empty() and b.top >= 0.0 and align in ["left", "justify"]:
-		if b.indent != 0.0 and _cfg.indent:
+	if b.heading == 0 and b.marker.is_empty() and align in ["left", "justify"]:
+		if _cfg.indent and (b.first or (b.indent != 0.0 and b.top >= 0.0)):
 			indent = _cfg.size * 1.4
 	if b.heading > 0: # keep a heading together with the text below it
 		var need := _line_height(words[0].size) + _line_height(_cfg.size) * 2.0

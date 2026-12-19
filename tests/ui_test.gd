@@ -406,6 +406,69 @@ func speak_over(r: ReaderView, kind: String, at: Array) -> void:
 	check(times[1] - times[0] > (0 if kind == "between" else -350), "the page is there in time, %s" % kind)
 
 
+## The page hangs on the finger wherever it is taken.
+func curl2() -> void:
+	await curl()
+
+
+func curl() -> void:
+	main.import_files(PackedStringArray([args.fixtures + "/novel.epub"]))
+	main.open_book(id_of("Long & Winding"))
+	await wait(0.5)
+	var r: ReaderView = main.reader
+	var s := r.size
+	var two := r.flip.metrics.columns == 2
+	r.go_to(3, 3000)
+	await wait(0.3)
+	# name: [from, to] as parts of the screen
+	var ways := {
+		"bottom": [Vector2(0.92, 0.9), Vector2(0.55, 0.78)], "middle": [Vector2(0.92, 0.5), Vector2(0.55, 0.5)],
+		"top": [Vector2(0.92, 0.1), Vector2(0.55, 0.25)], "down": [Vector2(0.9, 0.45), Vector2(0.5, 0.62)],
+		"inside": [Vector2(0.6, 0.8), Vector2(0.25, 0.7)], "back": [Vector2(0.1, 0.85), Vector2(0.5, 0.7)],
+	}
+	for n: String in ways:
+		var from: Vector2 = ways[n][0] * s
+		var to: Vector2 = ways[n][1] * s
+		var last := Vector2.INF
+		var jump := 0.0
+		press(from)
+		for i in 31:
+			move(from.lerp(to, i / 30.0))
+			await get_tree().process_frame
+			if r.flip.busy:
+				if last.is_finite():
+					jump = maxf(jump, last.distance_to(r.flip._at))
+				last = r.flip._at
+		await wait(0.05)
+		check(r.flip.busy and r._state == "flip", "dragging, " + n)
+		var want := to if n != "back" or two else Vector2(2.0 * to.x - s.x, r.flip._at.y)
+		check(r.flip._at.distance_to(want) < 1.0, "page under the finger, %s: %s for %s" % [n, r.flip._at, want])
+		check(jump < from.distance_to(to) / 30.0 * 6.5, "no jump, %s: %.1f" % [n, jump])
+		await shot("curl-" + n)
+		move(from, Vector2(3000 if n != "back" else -3000, 0)) # carry it back and let go
+		press(from, false)
+		await wait(0.9)
+		check(not r.flip.busy, "lies flat again, " + n)
+	# a quick flick goes on as fast as the finger, a tap takes the usual time
+	var took := []
+	for quick: bool in [true, false]:
+		var before := r.page
+		var t0 := Time.get_ticks_msec()
+		if quick:
+			press(Vector2(s.x * 0.9, s.y * 0.5))
+			for i in 4:
+				move(Vector2(s.x * (0.9 - 0.06 * i), s.y * 0.5), Vector2(-4000, 0))
+				await get_tree().process_frame
+			press(Vector2(s.x * 0.7, s.y * 0.5), false)
+		else:
+			await tap(Vector2(s.x * 0.95, s.y * 0.5))
+		while r.page == before and Time.get_ticks_msec() - t0 < 3000:
+			await get_tree().process_frame
+		took.append(Time.get_ticks_msec() - t0)
+	print("flick %d ms, tap %d ms" % took)
+	check(took[0] < took[1] and took[1] < 1500, "flick is faster than a tap")
+
+
 func word_span(r: ReaderView, column: int) -> Vector2:
 	var o := r.flip.metrics.text_rect(column).position.x
 	var out := Vector2(INF, 0)

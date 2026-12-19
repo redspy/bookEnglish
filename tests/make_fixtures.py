@@ -41,11 +41,15 @@ def novel():
     f["OPS/text/special.html"] = special
     f["OPS/text/margins.html"] = ('<html><head><style>body { margin: 0 2em 0 3em } .in { margin: 0 1em } .one { margin-right: 2em } ul { margin: 0 }</style></head><body>'
                                   f'<p>{para()}</p><div class="in"><p>{para()}</p></div><p class="one">{para()}</p><ul><li>item</li></ul></body></html>')
+    f["OPS/text/titles.html"] = ('<html><head><style>p { text-indent: 1em } .no, pre, .sub { text-indent: 0 } .sub { font-weight: bold } .mid { text-align: center; text-indent: 0 }</style></head><body>'
+                                 '<h2>Title</h2><p class="no">A first.</p><p>B next.</p><p class="no">C plain.</p><p class="sub">Small title</p><p class="no">D first.</p>'
+                                 '<p><b>Line title</b><br/>E first.<br/>F line.</p><h3>Verse</h3><p class="mid">G middle.</p><h3>Code</h3><pre>H code</pre><h3>List</h3><ul><li>I item</li></ul></body></html>')
+    f["OPS/text/flat.html"] = '<html><head><style>p { text-indent: 0 }</style></head><body><h2>Title</h2><p>A first.</p><p>B next.</p></body></html>'
     f["OPS/text/empty.html"] = "<html><body></body></html>"
     f["OPS/img/a b.png"] = png(400, 300)
     f["OPS/s.css"] = "/* c */ @import 'x'; p { text-indent: 1em } @media print { p { display:none } } h2 { text-align: center; page-break-before: always }"
     ids = [f"ch {i}.html" for i in range(1, n + 1)]
-    order = ["empty.html", "special.html"] + ids + ["margins.html"]
+    order = ["empty.html", "special.html"] + ids + ["margins.html", "titles.html", "flat.html"]
     f["OPS/c.opf"] = ('<package xmlns:opf="o" version="2.0"><metadata xmlns:dc="d"><dc:title>Long &amp; Winding</dc:title><dc:creator>A. Writer</dc:creator><dc:creator>B. Writer</dc:creator><dc:language>en</dc:language>'
                       '<dc:description>&lt;p&gt;A &lt;b&gt;test&lt;/b&gt;&lt;/p&gt;</dc:description><meta name="cover" content="cv"/></metadata><manifest><item id="ncx" href="t.ncx" media-type="application/x-dtbncx+xml"/><item id="cv" href="img/a%20b.png" media-type="image/png"/>'
                       + "".join(f'<item id="i{k}" href="text/{h.replace(" ", "%20")}" media-type="application/xhtml+xml"/>' for k, h in enumerate(order)) + '</manifest><spine toc="ncx">' + "".join(f'<itemref idref="i{k}"/>' for k in range(len(order))) + "</spine></package>")

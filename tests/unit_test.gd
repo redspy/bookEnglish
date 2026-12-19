@@ -22,6 +22,7 @@ func _ready() -> void:
 	layouts(fx)
 	margins(fx)
 	korean(fx)
+	first_lines(fx)
 	importing(fx)
 	sentences()
 	print("%d checks, %d failed" % [count, fails])
@@ -134,7 +135,7 @@ func layouts(fx: String) -> void:
 func margins(fx: String) -> void:
 	var b := EpubBook.new()
 	b.open(fx + "/novel.epub")
-	var ch := b.load_chapter(b.spine.size() - 1)
+	var ch := b.load_chapter(b.spine.size() - 3)
 	var sides := ch.blocks.map(func(x: Chapter.Block) -> Vector2: return Vector2(x.left, x.right))
 	check(sides == [Vector2(0, 0), Vector2(1, 1), Vector2(0, 2), Vector2(1.4, 0)], "side margins %s" % [sides])
 	var cfg := config(400, 2000, "literata", 20)
@@ -151,6 +152,22 @@ func margins(fx: String) -> void:
 
 
 ## Justified Korean text has no wide holes, loses no letter and stays inside its column.
+## Paragraphs below a title are indented when the chapter indents its paragraphs.
+func first_lines(fx: String) -> void:
+	var b := EpubBook.new()
+	b.open(fx + "/novel.epub")
+	for want: Array in [[b.spine.size() - 2, "ABDE"], [b.spine.size() - 1, ""]]:
+		var l := ChapterLayout.new(b, b.load_chapter(want[0]), config(468, 812))
+		l.run()
+		var got := ""
+		for p in l.pages:
+			for w in p.words:
+				if w.text.length() == 1 and w.text >= "A" and w.text <= "H" and w.x > 20.0 and w.x < 40.0:
+					got += w.text
+		check(got == want[1], "first lines indented: %s for %s" % [got, want[1]])
+	b.close()
+
+
 func korean(fx: String) -> void:
 	var b := EpubBook.new()
 	check(b.open(fx + "/korean.epub"), "Korean book opens")

@@ -16,12 +16,16 @@ var _target: PageView.Spread
 var _forward := true
 var _mode := 0
 var _progress := 0.0 ## 0 = current page flat, 1 = turned (always counted forward)
-var _tilt := 1.0
-var _from_bottom := true
+var _press := Vector2.INF ## where the finger took the page; INF when the page turns by itself
+var _grab := Vector2.ZERO ## the point of the sheet's outer edge that is pulled ...
+var _at := Vector2.ZERO ## ... and where it is now
+var _arc := 1.0 ## how far the pulled point swings up (1) or down (-1) on its way
+var _bend := 0.0 ## height of the point above that way when the finger let go
 var _ready_to_show := false
 var _tween: Tween
 var _mat := ShaderMaterial.new()
 var _will_finish := false
+var _pending_speed := 0.0
 var _pending_release := 0 # 1 = finish, -1 = go back, as soon as the page is painted
 
 
@@ -88,17 +92,23 @@ func cancel() -> void:
 	_mat.set_shader_parameter("tex_from", _ports[_current].get_texture())
 
 
-## Prepares a turn; move it with drag_to() and end it with release().
-func begin(target: PageView.Spread, forward: bool, from_bottom := true, tilt := 1.0) -> void:
+## Prepares a turn; move it with drag() and end it with release().
+func begin(target: PageView.Spread, forward: bool, press := Vector2.INF) -> void:
 	cancel()
 	busy = true
 	_will_finish = false
 	_target = target
 	_forward = forward
-	_from_bottom = from_bottom
-	_tilt = tilt
 	_mode = MODES.get(Store.setting("flip"), 4)
 	_progress = 0.0 if forward else 1.0
+	_press = press
+	_grab = size
+	_arc = 1.0
+	_bend = 0.0
+	if press.is_finite(): # near the top or the bottom the corner is pulled, in between the edge beside the finger
+		_arc = clampf(press.y / size.y * 2.0 - 1.0, -1.0, 1.0)
+		_grab.y = lerpf(press.y, size.y if _arc > 0.0 else 0.0, smoothstep(0.15, 0.6, absf(_arc)))
+	_at = _way(_progress)
 	var other := 1 - _current
 	_views[other].spread = target
 	_paint(other)
@@ -114,26 +124,60 @@ func begin(target: PageView.Spread, forward: bool, from_bottom := true, tilt := 
 	_ready_to_show = true
 	_apply()
 	if _pending_release != 0:
-		release(_pending_release > 0)
+		release(_pending_release > 0, _pending_speed)
 
 
-## `amount` runs from 0 (untouched) to 1 (turned).
-func drag_to(amount: float, tilt := 1.0) -> void:
-	_tilt = tilt
-	_progress = clampf(amount, 0.0, 1.0) if _forward else 1.0 - clampf(amount, 0.0, 1.0)
+## Follows the finger. The pulled point starts at its place in the book and soon lies right under the finger.
+func drag(finger: Vector2) -> void:
+	var way := maxf(0.0, _press.x - finger.x if _forward else finger.x - _press.x)
+	if _mode != 4:
+		var amount := minf(way / (size.x * 0.92), 1.0)
+		_progress = amount if _forward else 1.0 - amount
+		_apply()
+		return
+	var room := _press.x if _forward else size.x - _press.x
+	var rest := 1.0 - smoothstep(0.0, 1.0, way / clampf(room * 0.9, 60.0, size.x * 0.33))
+	var start := Vector2(size.x if _forward else 2.0 * _spine() - size.x, _grab.y)
+	_at = _under(finger) + (start - _under(_press)) * rest
+	_at.x = clampf(_at.x, 2.0 * _spine() - size.x, size.x)
+	_progress = (size.x - _at.x) / (2.0 * (size.x - _spine()))
 	_apply()
 
 
-func release(finish: bool) -> void:
+## Where the pulled point has to be for a finger at `f`.
+func _under(f: Vector2) -> Vector2:
+	if _forward or _spine() > 0.0:
+		return f
+	# a single page comes back from outside the screen: there the fold follows the finger, not the edge
+	return Vector2(2.0 * f.x - size.x, lerpf(_grab.y, f.y, sin(PI * clampf(f.x / size.x, 0.0, 1.0))))
+
+
+func _spine() -> float:
+	return size.x / 2.0 if metrics.columns == 2 else 0.0
+
+
+## The way of the pulled point when no finger leads it.
+func _way(p: float) -> Vector2:
+	var sheet := size.x - _spine()
+	return Vector2(size.x - 2.0 * sheet * p, _grab.y - _arc * sin(PI * p) * minf(size.y, sheet) * 0.28)
+
+
+## `speed` is that of the finger in pixels per second; the page goes on as fast.
+func release(finish: bool, speed := 0.0) -> void:
 	if not busy:
 		return
 	_will_finish = finish
 	if not _ready_to_show:
 		_pending_release = 1 if finish else -1
+		_pending_speed = speed
 		return
 	_pending_release = 0
 	var goal := 1.0 if finish == _forward else 0.0
 	var time: float = Store.setting("flip_time") * maxf(0.35, absf(goal - _progress))
+	var led := _press.is_finite()
+	if led and speed > 0.0: # an eased-out motion starts at PI / 2 times its mean speed
+		var pixels := absf(goal - _progress) * 2.0 * (size.x - _spine())
+		time = clampf(PI / 2.0 * pixels / speed, time * 0.5, time)
 	if _mode == 0:
 		time = 0.0
 	if _tween:
@@ -141,10 +185,14 @@ func release(finish: bool) -> void:
 	if time <= 0.0:
 		_end(finish)
 		return
+	var from := _progress
+	_bend = _at.y - _way(from).y
 	_tween = create_tween()
 	_tween.tween_method(func(v: float) -> void:
 		_progress = v
-		_apply(), _progress, goal, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_at = _way(v)
+		_at.y += _bend * cos(PI / 2.0 * inverse_lerp(from, goal, v)) if not is_equal_approx(from, goal) else 0.0
+		_apply(), from, goal, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT if led else Tween.EASE_IN_OUT)
 	_tween.tween_callback(_end.bind(finish))
 
 
@@ -184,22 +232,24 @@ func _apply() -> void:
 		return
 	_mat.set_shader_parameter("progress", _progress)
 	if _mode == 4:
-		_fold(_progress)
+		_fold()
 	queue_redraw()
 
 
-## Places the fold so that the dragged corner travels from the outer edge across the binding.
-func _fold(p: float) -> void:
-	var spine := size.x / 2.0 if metrics.columns == 2 else 0.0
+## Places the fold so that the pulled point of the sheet comes to lie at `_at`.
+func _fold() -> void:
+	var spine := _spine()
 	var sheet := size.x - spine
-	var corner := Vector2(size.x, size.y if _from_bottom else 0.0)
-	var lift := sin(PI * p) * minf(size.y, sheet) * 0.28 * _tilt
-	var at := Vector2(lerpf(size.x, 2.0 * spine - size.x, p), corner.y + (-lift if _from_bottom else lift))
-	var v := corner - at
-	var dir := v.normalized() if v.length() > 0.5 else Vector2.RIGHT
-	var radius := sheet * 0.11 * smoothstep(0.0, 0.18, p) * (1.0 - smoothstep(0.72, 1.0, p))
-	var axis := (corner.dot(dir) + at.dot(dir) - PI * radius) / 2.0
-	# the sheet is bound: the fold must not cross the spine
+	var at := _at
+	for i in 2: # the sheet is bound: no point can get farther from the spine than it is on the sheet
+		for s: Vector2 in [Vector2(spine, 0.0), Vector2(spine, size.y)]:
+			at = s + (at - s).limit_length(_grab.distance_to(s))
+	var v := _grab - at
+	var way := v.length()
+	var dir := v / way if way > 0.5 else Vector2.RIGHT
+	# the roll opens as the sheet is lifted and flattens when it comes down on the other side
+	var radius := minf(sheet * 0.11, way / PI) * (1.0 - smoothstep(0.72, 1.0, _progress))
+	var axis := (_grab.dot(dir) + at.dot(dir) - PI * radius) / 2.0
 	axis = maxf(axis, maxf(Vector2(spine, 0.0).dot(dir), Vector2(spine, size.y).dot(dir)))
 	_mat.set_shader_parameter("dir", dir)
 	_mat.set_shader_parameter("axis", axis)
