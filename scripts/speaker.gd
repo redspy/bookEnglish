@@ -181,7 +181,7 @@ func _speak_sentence() -> void:
 		_on_began(_id)
 		return
 	var next := _end
-	for i in 2: # the following sentences are made while this one is heard
+	for i in 5: # the following sentences are made while this one is heard; short ones take longer to make than to say
 		next = _sentence_start(next)
 		if next < _text.length():
 			var s := _text.substr(next, sentence_end(_text, next) - next)

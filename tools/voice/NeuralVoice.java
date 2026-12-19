@@ -5,6 +5,8 @@ import android.content.res.AssetManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
+import android.media.PlaybackParams;
+import android.os.Process;
 import android.util.Log;
 
 import com.k2fsa.sherpa.onnx.GeneratedAudio;
@@ -14,7 +16,8 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CancellationException;
@@ -31,9 +34,12 @@ public final class NeuralVoice {
 	private static final String DIR = "voice/";
 	private static final int PIECE = 140; // letters made in one go; long sentences would take too long to begin
 
+	private static final float FASTEST = 1.2f; // the model swallows words beyond this; the rest is done while playing
+	static float loudness = 1f;
+
 	private static final ExecutorService maker = Executors.newSingleThreadExecutor(r -> new Thread(r, "voice-maker"));
 	private static final ExecutorService player = Executors.newSingleThreadExecutor(r -> new Thread(r, "voice-player"));
-	private static final Map<String, Future<short[]>> made = new HashMap<>(); // sentences made ahead of time
+	private static final Map<String, Future<short[]>> made = new LinkedHashMap<>(32, 0.75f, true); // sentences made ahead of time, the latest used last
 	private static volatile AssetManager assets;
 	private static OfflineTts tts; // used by the maker thread only
 	private static volatile int rate = 44100;
@@ -66,7 +72,7 @@ public final class NeuralVoice {
 		state = LOADING;
 		place = 0;
 		wanted = id;
-		player.execute(() -> play(id, pieces, sound));
+		player.execute(() -> play(id, pieces, sound, speed / Math.min(speed, FASTEST)));
 	}
 
 	/** Makes a sentence that will be needed soon. */
@@ -116,13 +122,17 @@ public final class NeuralVoice {
 		return out;
 	}
 
-	static Future<short[]> make(String text, String lang, int voice, float speed) {
+	static Future<short[]> make(String text, String lang, int voice, float wish) {
+		float speed = Math.min(wish, FASTEST);
 		String key = lang + voice + " " + speed + " " + text;
 		synchronized (made) {
 			Future<short[]> f = made.get(key);
 			if (f == null) {
-				if (made.size() > 24) {
-					made.values().removeIf(Future::isDone);
+				Iterator<Future<short[]>> old = made.values().iterator();
+				while (made.size() > 24 && old.hasNext()) {
+					if (old.next().isDone()) {
+						old.remove();
+					}
 				}
 				f = maker.submit(() -> generate(text, lang, voice, speed));
 				made.put(key, f);
@@ -137,6 +147,7 @@ public final class NeuralVoice {
 		}
 		long t = System.nanoTime();
 		if (tts == null) {
+			Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY); // the threads of the model inherit it
 			tts = load();
 			rate = tts.sampleRate();
 			Log.i("NeuralVoice", "loaded in " + (System.nanoTime() - t) / 1000000 + " ms");
@@ -145,7 +156,7 @@ public final class NeuralVoice {
 		GenerationConfig c = new GenerationConfig();
 		c.setSid(voice);
 		c.setSpeed(speed);
-		c.setNumSteps(8);
+		c.setNumSteps(5); // more takes longer and sounds the same
 		c.setExtra(Collections.singletonMap("lang", lang));
 		GeneratedAudio a = tts.generateWithConfig(text, c);
 		float[] s = a.getSamples();
@@ -168,7 +179,7 @@ public final class NeuralVoice {
 
 	private static OfflineTts load() {
 		OfflineTtsConfig c = new OfflineTtsConfig();
-		c.getModel().setNumThreads(4);
+		c.getModel().setNumThreads(2); // measured on a phone: more threads wait for each other and take up to twice as long
 		c.getModel().getSupertonic().setDurationPredictor(DIR + "duration_predictor.int8.onnx");
 		c.getModel().getSupertonic().setTextEncoder(DIR + "text_encoder.int8.onnx");
 		c.getModel().getSupertonic().setVectorEstimator(DIR + "vector_estimator.int8.onnx");
@@ -179,7 +190,7 @@ public final class NeuralVoice {
 		return new OfflineTts(assets, c);
 	}
 
-	private static void play(int id, List<int[]> pieces, List<Future<short[]>> sound) {
+	private static void play(int id, List<int[]> pieces, List<Future<short[]>> sound, float faster) {
 		AudioTrack track = null;
 		try {
 			int total = 0;
@@ -189,7 +200,7 @@ public final class NeuralVoice {
 					return;
 				}
 				if (track == null) {
-					track = open();
+					track = open(faster);
 					track.play();
 					state = PLAYING;
 				}
@@ -211,12 +222,14 @@ public final class NeuralVoice {
 			}
 			int[] last = pieces.get(pieces.size() - 1);
 			int length = sound.get(pieces.size() - 1).get().length;
-			track.stop(); // plays the rest, even when the buffer is not full
+			// silence pushes the rest out; after stop() the track would no longer tell how far it is
+			track.write(new short[track.getBufferSizeInFrames()], 0, track.getBufferSizeInFrames(), AudioTrack.WRITE_NON_BLOCKING);
 			long until = System.nanoTime() + 2000000000L;
-			while (id == wanted && track.getPlaybackHeadPosition() < total - rate / 20 && System.nanoTime() < until) {
+			while (id == wanted && track.getPlaybackHeadPosition() < total && System.nanoTime() < until) {
 				mark(track, total - rate / 4 - length, length, last);
 				Thread.sleep(8);
 			}
+			Log.i("NeuralVoice", "sentence " + id + " ended");
 			finish(id, ENDED);
 		} catch (CancellationException e) {
 			finish(id, FAILED);
@@ -243,12 +256,17 @@ public final class NeuralVoice {
 		}
 	}
 
-	private static AudioTrack open() {
-		int size = Math.max(rate / 5, AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT));
-		return new AudioTrack.Builder()
+	private static AudioTrack open(float faster) {
+		int size = (int) Math.ceil(faster) * Math.max(rate / 5, AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT));
+		AudioTrack track = new AudioTrack.Builder()
 				.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
 				.setAudioFormat(new AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
 				.setBufferSizeInBytes(size)
 				.build();
+		track.setVolume(loudness);
+		if (faster > 1.01f) {
+			track.setPlaybackParams(new PlaybackParams().setSpeed(faster).setPitch(1f));
+		}
+		return track;
 	}
 }
