@@ -463,6 +463,22 @@ func open_settings() -> void:
 	_switch(b, "읽는 동안 화면 켜 두기", "keep_awake")
 	_switch(b, "음량 단추로 책장 넘기기", "volume_keys")
 	b.add_child(Ui.label("켜 두면 책을 읽는 동안 휴대폰 음량은 바뀌지 않습니다. 소리 내어 읽는 중에는 음량이 조절됩니다.", "Dim", true))
+	if reader.speaker.has_neural():
+		_voices(b)
+
+
+## The voices inside the app; choosing one lets it speak.
+func _voices(parent: Control) -> void:
+	var options := {}
+	for i in 10:
+		options[str(i)] = str(i + 1)
+	options["system"] = "휴대폰 음성"
+	_choice(parent, "읽어주는 목소리", "tts_voice", options, Callable(), func() -> void:
+		if reader.speaker.playing:
+			reader.speaker.restart_sentence()
+		else:
+			reader.speaker.say("Hello! 안녕하세요. Let’s read a book."))
+	parent.add_child(Ui.label("누르면 들어볼 수 있습니다. 1~10번은 앱에 들어 있는, 컴퓨터가 만든 음성(Supertonic 3)이며 인터넷 없이 씁니다.", "Dim", true))
 
 
 ## Which books the view settings count for.
@@ -559,7 +575,7 @@ func _switch(parent: Control, title: String, key: String) -> void:
 	_setting_row(parent, title, [b])
 
 
-func _choice(parent: Control, title: String, key: String, options: Dictionary, font_of := Callable()) -> void:
+func _choice(parent: Control, title: String, key: String, options: Dictionary, font_of := Callable(), changed := Callable()) -> void:
 	parent.add_child(Ui.label(title))
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 6)
@@ -570,6 +586,8 @@ func _choice(parent: Control, title: String, key: String, options: Dictionary, f
 		for o: String in options:
 			var b := Ui.button(options[o], func() -> void:
 				Store.set_setting(key, o)
+				if changed.is_valid():
+					changed.call()
 				again.call_deferred(again), "Primary" if Store.setting(key) == o else "")
 			b.custom_minimum_size.y = 40
 			b.add_theme_font_size_override("font_size", 14)

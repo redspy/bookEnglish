@@ -10,7 +10,7 @@ const DEFAULTS := {
 	"margin1_left": 26, "margin1_right": 26, "margin1_top": 16, "margin1_bottom": 16,
 	"margin2_left": 26, "margin2_right": 26, "margin2_top": 16, "margin2_bottom": 16,
 	"indent": true, "justify": true, "brightness": 1.0, "warmth": 0.0, "flip": "curl", "flip_time": 0.6, "two_pages": true, "status_bar": true,
-	"keep_awake": true, "volume_keys": true, "auto_seconds": 20, "tts_rate": 0.8, "sort": "recent", "filter": "all",
+	"keep_awake": true, "volume_keys": true, "auto_seconds": 20, "tts_rate": 0.8, "tts_voice": "0", "sort": "recent", "filter": "all",
 }
 ## Settings that a book can keep for itself; all others always count for the whole app.
 const VIEW_KEYS := ["theme", "day_theme", "font", "font_size", "line_spacing", "paragraph_spacing",

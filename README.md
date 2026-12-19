@@ -29,5 +29,8 @@ Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어책 6권(각 10쪽
 - `scripts/flip_view.gd`, `shaders/page_flip.gdshader`: 책장 넘김 효과
 - `scripts/reader_view.gd`, `reader_menu.gd`: 읽기 화면, `library_view.gd`: 서재, `store.gd`: 저장
 - `tools/build_books.py`: 기본 책 생성기. 글과 그림은 `tools/stories.py`, 낱말 뜻은 `assets/dict.json`
+- `scripts/speaker.gd`: 소리 내어 읽기. Android 앱에는 인터넷 없이 쓰는 목소리가 들어 있고(`tools/voice`), Windows에서는 컴퓨터에 설치된 음성을 씁니다.
+
+앱 안의 목소리는 [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) 모델(OpenRAIL-M, 사용 조건은 `tools/voice/LICENSE-model.txt`)과 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)(Apache 2.0)로 컴퓨터가 만든 음성입니다. 크기가 커서 저장소에는 넣지 않았으며, 처음 빌드할 때 약 170 MB를 내려받습니다.
 
 글꼴(Andika, Literata, KoPub 바탕체, 나눔고딕)은 SIL OFL 1.1이며 사용 조건은 `assets/fonts`에 있습니다.

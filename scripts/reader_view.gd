@@ -93,6 +93,7 @@ func _ready() -> void:
 	speaker.sentence_started.connect(_on_sentence)
 	speaker.word_reached.connect(_on_spoken_word)
 	speaker.finished.connect(_on_chapter_spoken)
+	speaker.preparing.connect(func() -> void: message.emit("목소리를 준비하고 있습니다.", "", Callable()))
 	speaker.failed.connect(func(t: String) -> void: message.emit(t, "", Callable()))
 	menu = ReaderMenu.new()
 	menu.reader = self
