@@ -55,7 +55,16 @@ def novel():
     return f
 
 
+def korean():
+    r = random.Random(2)
+    words = "그날 아침 크리스토퍼스는 도서관에서 오래된 지도를 펼쳐놓고 샌프란시스코까지의 거리를 한 번 더 재어 보았다. 친구들은 프로그래밍대회를 준비하느라 <small>Open</small>컨테스트에는 관심이 없었고, 바람은 “천천히” 불었다.".split()
+    ps = "".join("<p>" + " ".join(r.choice(words) for _ in range(r.randint(20, 60))) + "</p>" for _ in range(40))
+    return {"META-INF/container.xml": CONTAINER % "c.opf", "a.html": "<html><body>" + ps + "</body></html>",
+            "c.opf": '<package version="2.0"><metadata xmlns:dc="d"><dc:title>한국어 책</dc:title><dc:language>ko</dc:language></metadata><manifest><item id="a" href="a.html" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>'}
+
+
 if __name__ == "__main__":
+    write("korean.epub", korean())
     write("novel.epub", novel())
     d = novel()
     d["META-INF/encryption.xml"] = '<encryption><enc:EncryptedData><enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/></enc:EncryptedData></encryption>'

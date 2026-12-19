@@ -503,6 +503,23 @@ func fonts() -> void:
 	await shot("all")
 
 
+func korean() -> void:
+	main.import_files(PackedStringArray([args.fixtures + "/korean.epub"]))
+	Store.set_setting("font", "kopub")
+	Store.set_setting("font_size", 16)
+	main.open_book(id_of("한국어 책"))
+	await wait(3.0)
+	var r: ReaderView = main.reader
+	var part: ChapterLayout.Word = null
+	for w in r.current().layout.pages[0].words:
+		if w.whole.y > 0 and part == null:
+			part = w
+	check(part != null, "a word is broken between syllables")
+	await shot("page")
+	await hold(r.flip.metrics.text_rect(0).position + Vector2(part.x + part.w / 2.0, part.y - 4.0), 0.7)
+	check(r.selection == part.whole, "holding a part selects the whole word: " + r.selected_text())
+
+
 func textbook() -> void:
 	await shot("01-library")
 	main.open_book(id_of("I See a Cat"))

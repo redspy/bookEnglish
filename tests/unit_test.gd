@@ -21,6 +21,7 @@ func _ready() -> void:
 	special(fx)
 	layouts(fx)
 	margins(fx)
+	korean(fx)
 	importing(fx)
 	sentences()
 	print("%d checks, %d failed" % [count, fails])
@@ -147,6 +148,41 @@ func margins(fx: String) -> void:
 			low = minf(low, w.x)
 			high = maxf(high, w.x + w.w)
 	check(absf(low - 20.0) < 0.6 and absf(high - 380.0) < 0.6, "equal space on both sides: %.1f to %.1f" % [low, high])
+
+
+## Justified Korean text has no wide holes, loses no letter and stays inside its column.
+func korean(fx: String) -> void:
+	var b := EpubBook.new()
+	check(b.open(fx + "/korean.epub"), "Korean book opens")
+	var ch := b.load_chapter(0)
+	for font: String in ["kopub", "andika"]:
+		for width: float in [250.0, 391.0, 520.0]:
+			var cfg := config(width, 700, font, 16)
+			var l := ChapterLayout.new(b, ch, cfg)
+			l.run()
+			var widest := 0.0
+			var over := 0
+			var parts := 0
+			var joined := ""
+			var old: ChapterLayout.Word = null
+			for p in l.pages:
+				for w in p.words:
+					joined += w.text
+					if w.x + w.w > width + 0.5:
+						over += 1
+					if w.whole.y > 0:
+						parts += 1
+						if not (w.whole.x <= w.start and w.whole.y >= w.end and w.text == ch.text.substr(w.start, w.end - w.start)):
+							check(false, "range of a word part")
+					if old and is_equal_approx(old.y, w.y) and w.start > old.end:
+						widest = maxf(widest, w.x - old.x - old.w)
+					old = w
+			check(joined == ch.text.replace(" ", "").replace("\n", ""), "%s %d: nothing lost" % [font, width])
+			check(over == 0 and parts > 10, "%s %d: %d too wide, %d parts" % [font, width, over, parts])
+			# a narrow line may have a single gap, and Latin words like “Open” are never broken
+			check(widest < 16 * (2.2 if width < 300.0 else 1.3), "%s %d: widest gap %.1f" % [font, width, widest])
+			print("korean %s %d: widest gap %.2f em, %d parts" % [font, width, widest / 16.0, parts])
+	b.close()
 
 
 func importing(fx: String) -> void:

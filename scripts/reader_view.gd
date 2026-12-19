@@ -543,7 +543,7 @@ func _start_selection() -> void:
 		return
 	_state = "select"
 	menu.hide_bars()
-	_anchor = Vector2i(w.start, w.end)
+	_anchor = w.text_range()
 	selection = _anchor
 	Input.vibrate_handheld(15)
 	_update_marks()
@@ -552,7 +552,8 @@ func _start_selection() -> void:
 func _extend_selection(pos: Vector2) -> void:
 	var w := flip.view().word_at(pos, true)
 	if w:
-		var s := Vector2i(mini(_anchor.x, w.start), maxi(_anchor.y, w.end))
+		var word := w.text_range()
+		var s := Vector2i(mini(_anchor.x, word.x), maxi(_anchor.y, word.y))
 		if s != selection:
 			selection = s
 			_update_marks()

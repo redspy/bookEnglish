@@ -36,10 +36,14 @@ class Word:
 	var line_top := 0.0
 	var line_height := 0.0
 	var style: Chapter.TextStyle
+	var whole := Vector2i.ZERO ## text range of the full word when this is only a part of it
 	# only used while breaking lines
 	var gap := 0.0 ## white space before the word
 	var glued := false ## no line break allowed before the word
 	var shift := 0.0
+
+	func text_range() -> Vector2i:
+		return whole if whole.y > 0 else Vector2i(start, end)
 
 
 class Picture:
@@ -241,10 +245,60 @@ func _break_lines(words: Array[Word], left: float, width: float, indent: float, 
 			last = candidate
 		else:
 			last = maxi(first, k - 1) # a glued group wider than the line
+		if align == "justify" and last < words.size() - 1:
+			last = _fill_line(words, first, last, width - offset)
 		_line(words, first, last, left + offset, width - offset, align, last == words.size() - 1, marker)
 		marker = null
 		first = last + 1
 		offset = 0.0
+
+
+## Korean may be broken between any two syllables. Words stay whole as long as the line looks even;
+## if its gaps would become too wide, the start of the next word is moved up. Returns the new last word.
+func _fill_line(words: Array[Word], first: int, last: int, width: float) -> int:
+	var used := words[first].w
+	var gaps := 0
+	for i in range(first + 1, last + 1):
+		used += words[i].gap + words[i].w
+		if not words[i].glued:
+			gaps += 1
+	if width - used <= _cfg.size * 0.35 * maxi(1, gaps):
+		return last
+	var best := -1
+	var best_length := 0
+	for j in range(last + 1, words.size()):
+		var w := words[j]
+		if j > last + 1 and not w.glued:
+			break
+		used += w.gap
+		for n in range(w.text.length() - 1, 0, -1):
+			if _is_hangul(w.text.unicode_at(n - 1)) and _is_hangul(w.text.unicode_at(n)) and used + _cfg.text_width(w.text.left(n), w.font, w.size) <= width:
+				best = j
+				best_length = n
+				break
+		used += w.w
+		if used > width:
+			break
+	if best < 0:
+		return last
+	var head := words[best]
+	var tail := Word.new()
+	tail.whole = head.text_range()
+	head.whole = tail.whole
+	tail.text = head.text.substr(best_length)
+	tail.font = head.font
+	tail.size = head.size
+	tail.style = head.style
+	tail.shift = head.shift
+	tail.start = head.start + best_length
+	tail.end = head.end
+	tail.w = _cfg.text_width(tail.text, tail.font, tail.size)
+	tail.glued = true
+	head.text = head.text.left(best_length)
+	head.end = tail.start
+	head.w = _cfg.text_width(head.text, head.font, head.size)
+	words.insert(best + 1, tail)
+	return best
 
 
 func _line(words: Array[Word], first: int, last: int, left: float, width: float, align: String, final: bool, marker: Word) -> void:
@@ -370,6 +424,10 @@ func _can_break(before: String, after: String) -> bool:
 
 func _is_letter(c: int) -> bool:
 	return (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c >= 0xC0 and c < 0x2000
+
+
+func _is_hangul(c: int) -> bool:
+	return c >= 0xAC00 and c <= 0xD7A3
 
 
 func _is_cjk(c: int) -> bool:
