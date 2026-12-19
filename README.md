@@ -13,6 +13,8 @@ Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어책 6권(각 10쪽
 
 `crema/`에는 전자잉크 단말기(크레마 사운드, Android 4.2 이상)에서 쓰는 앱이 따로 있습니다. Godot은 Android 7 이상에서만 돌기 때문에 Java로 새로 만들었고, EPUB을 읽고 쪽을 나누는 규칙은 같습니다. 책장 넘김 효과와 소리 내어 읽기는 없습니다.
 
+서재의 ‘무료 책’에서 [Project Gutenberg](https://www.gutenberg.org)의 책을 찾아 바로 내려받을 수 있습니다(와이파이 필요). 오래된 Android는 요즘 사이트에 안전하게 연결하지 못해서, 앱이 [Conscrypt](https://github.com/google/conscrypt)(Apache 2.0, 처음 빌드할 때 약 4 MB를 내려받음)와 [Mozilla의 인증기관 목록](https://curl.se/docs/caextract.html)(`crema/cacert.pem`, MPL 2.0)을 함께 담고 있습니다.
+
 - 빌드: `GODOT=<godot 콘솔 실행 파일> bash crema/build.sh` → `build/BookEnglish-Crema.apk` (JDK 17과 Android SDK가 필요하고, 서명 키는 위와 같은 환경 변수로 지정)
 - 테스트: `GODOT=<godot 콘솔 실행 파일> bash crema/test.sh <작업 폴더>`
 

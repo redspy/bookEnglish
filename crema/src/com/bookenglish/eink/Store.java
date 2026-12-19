@@ -166,7 +166,7 @@ final class Store {
 	}
 
 	/** Copies an EPUB into the library. Returns its id; the message of a failure is meant for the reader. */
-	String add(InputStream in, String name, boolean builtin) throws Epub.BadBook, IOException {
+	synchronized String add(InputStream in, String name, boolean builtin) throws Epub.BadBook, IOException {
 		File tmp = new File(root, "books/new.tmp");
 		MessageDigest md;
 		try {

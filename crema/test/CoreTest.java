@@ -1,5 +1,6 @@
 import com.bookenglish.eink.core.Chapter;
 import com.bookenglish.eink.core.Chapter.Block;
+import com.bookenglish.eink.core.Catalog;
 import com.bookenglish.eink.core.Epub;
 import com.bookenglish.eink.core.Layout;
 
@@ -93,6 +94,7 @@ public class CoreTest {
 				check(e.getMessage().length() > 5 && e.getMessage().contains("DRM") == bad.equals("drm"), bad + ": " + e.getMessage());
 			}
 		}
+		catalog();
 		check(Epub.resolve("a/b/c.html", "../d%20e/f.png#x").equals("a/d e/f.png") && Epub.resolve("c.html", "#x").equals("c.html"), "paths");
 		System.out.println(count + " checks, " + fails + " failed");
 		System.exit(fails > 0 ? 1 : 0);
@@ -160,6 +162,22 @@ public class CoreTest {
 			check(got.toString().equals(back == 2 ? "ABDE" : ""), "first lines indented: " + got);
 		}
 		b.close();
+	}
+
+	/** Shortened answers of Project Gutenberg. */
+	static void catalog() {
+		Catalog.Listing l = Catalog.listing("<?xml version=\"1.0\"?><feed xmlns=\"a\"><title>Books</title><link rel=\"next\" href=\"/ebooks/search.opds/?query=a&amp;start_index=26\"/>"
+				+ "<entry><title>The Fables\r\n</title><content type=\"text\">A &amp; B</content><link rel=\"subsection\" href=\"/ebooks/12.opds\"/><link type=\"image/png\" href=\"data:image/png;base64,ab+/=\"/></entry>"
+				+ "<entry><title>No records found.</title><content type=\"text\">x</content></entry><entry><title>Tales</title><content type=\"text\">3103 downloads</content><link href=\"/ebooks/13.opds\"/></entry></feed>");
+		check(l.entries.size() == 2 && l.entries.get(1).author.isEmpty() && l.entries.get(0).title.equals("The Fables") && l.entries.get(0).author.equals("A & B")
+				&& l.entries.get(0).href.equals("/ebooks/12.opds") && l.next.equals("/ebooks/search.opds/?query=a&start_index=26"), "list of free books");
+		String link = "<link type=\"application/epub+zip\" rel=\"http://opds-spec.org/acquisition\" length=\"%d\" href=\"https://x/1.%s\"/>";
+		Catalog.Book b = Catalog.book("<feed><title>T by A</title><entry><title>T</title><content><div><p>Summary: Good. (This is an automatically generated summary.)</p>"
+				+ "<p>Reading Level: Reading ease score: 72.4 (7th grade).</p><p>Author: Potter, B., 1866-1943</p><p>Language: English</p></div></content><rights>Public domain in the USA.</rights>"
+				+ String.format(link, 5, "epub.noimages") + "</entry><entry><title>T</title>" + String.format(link, 2048, "epub3.images") + String.format(link, 7, "epub.images") + "</entry></feed>");
+		check(b.title.equals("T") && b.author.equals("Potter, B., 1866-1943") && b.summary.equals("Good.") && b.ease == 72.4f && b.language.equals("English")
+				&& b.epub.equals("https://x/1.epub3.images") && b.size == 2048 && b.pictures && b.rights.startsWith("Public domain"), "page of a free book");
+		check(Catalog.book("<feed><entry><title>Sound only</title></entry></feed>") == null, "book without EPUB");
 	}
 
 	/** Justified Korean text has no wide holes. */

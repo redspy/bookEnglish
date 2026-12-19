@@ -52,6 +52,7 @@ public final class MainActivity extends Activity {
 	private FrameLayout root;
 	private Reader reader;
 	private Ui.Pages list;
+	private FreeBooks free;
 	private int shelfPage, shelfPages;
 	private Toast toast;
 	private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -68,7 +69,7 @@ public final class MainActivity extends Activity {
 		worker.execute(() -> {
 			store.installBuiltins(false);
 			runOnUiThread(() -> {
-				if (reader == null && list == null) {
+				if (reader == null && list == null && free == null) {
 					showShelf();
 				}
 				openFrom(getIntent());
@@ -95,6 +96,7 @@ public final class MainActivity extends Activity {
 		if (reader != null) {
 			reader.close();
 		}
+		closeFree();
 		worker.shutdown();
 	}
 
@@ -136,6 +138,7 @@ public final class MainActivity extends Activity {
 			reader = null;
 			shelfPage = 0;
 		}
+		closeFree();
 		list = null;
 		getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
 		final String order = store.word("order", "recent");
@@ -147,7 +150,7 @@ public final class MainActivity extends Activity {
 		all.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
 		TextView title = Ui.line(this, "서재", 24);
 		title.getPaint().setFakeBoldText(true);
-		all.addView(Ui.row(this, title, 1, Ui.button(this, "책 가져오기", this::scan), 0, Ui.button(this, "메뉴", this::shelfMenu), 0));
+		all.addView(Ui.row(this, title, 1, Ui.button(this, "무료 책", this::showFree), 0, Ui.button(this, "책 가져오기", this::scan), 0, Ui.button(this, "메뉴", this::shelfMenu), 0));
 		if (ids.isEmpty()) {
 			TextView wait = Ui.text(this, "기본 책을 준비하고 있습니다…", 17);
 			wait.setGravity(Gravity.CENTER);
@@ -172,6 +175,19 @@ public final class MainActivity extends Activity {
 			all.addView(Ui.row(this, Ui.button(this, "◀ 이전", () -> turnShelf(-1)), 0, where, 1, Ui.button(this, "다음 ▶", () -> turnShelf(1)), 0));
 		}
 		show(all);
+	}
+
+	private void closeFree() {
+		if (free != null) {
+			free.close();
+			free = null;
+		}
+	}
+
+	private void showFree() {
+		closeFree();
+		free = new FreeBooks(this, store);
+		show(free);
 	}
 
 	private void show(View v) {
@@ -220,12 +236,13 @@ public final class MainActivity extends Activity {
 		}
 	}
 
-	private void open(String id) {
+	void open(String id) {
 		try {
 			Reader next = new Reader(this, store, id);
 			if (reader != null) {
 				reader.close();
 			}
+			closeFree();
 			list = null;
 			reader = next;
 			getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -322,7 +339,7 @@ public final class MainActivity extends Activity {
 	}
 
 	private void showFound(final List<File> found) {
-		if (reader != null) {
+		if (reader != null || free != null) {
 			return;
 		}
 		if (found.isEmpty()) {
@@ -361,7 +378,7 @@ public final class MainActivity extends Activity {
 			final String result = (added > 0 ? added + "권을 가져왔습니다. " : bad == 0 ? "이미 서재에 있는 책입니다." : "") + (bad > 0 ? (files.size() > 1 ? bad + "권 실패: " : "") + problem : "");
 			runOnUiThread(() -> {
 				say(result);
-				if (reader == null) {
+				if (reader == null && free == null) {
 					showShelf();
 				}
 			});
@@ -377,14 +394,19 @@ public final class MainActivity extends Activity {
 		}
 		if (code == KeyEvent.KEYCODE_PAGE_DOWN || code == KeyEvent.KEYCODE_PAGE_UP) {
 			int by = (code == KeyEvent.KEYCODE_PAGE_DOWN) == store.flag("swap_keys", false) ? -1 : 1;
-			if (list != null) {
+			if (free != null) {
+				free.turn(by);
+			} else if (list != null) {
 				list.turn(by);
 			} else {
 				turnShelf(by);
 			}
 			return true;
 		}
-		return code == KeyEvent.KEYCODE_BACK && list != null ? back() : super.onKeyDown(code, e);
+		if (code == KeyEvent.KEYCODE_BACK && free != null && free.back()) {
+			return true;
+		}
+		return code == KeyEvent.KEYCODE_BACK && (list != null || free != null) ? back() : super.onKeyDown(code, e);
 	}
 
 	@Override

@@ -107,6 +107,10 @@ final class Ui {
 		private int first, perPage;
 
 		Pages(Context c, CharSequence title, List<Item> items, int start, Runnable close) {
+			this(c, title, items, start, "닫기", close);
+		}
+
+		Pages(Context c, CharSequence title, List<Item> items, int start, String closeLabel, Runnable close) {
 			super(c);
 			this.items = items;
 			first = start;
@@ -116,7 +120,7 @@ final class Ui {
 			setClickable(true); // nothing below may be touched
 			TextView head = line(c, title, 20);
 			head.getPaint().setFakeBoldText(true);
-			addView(row(c, head, 1, button(c, "닫기", close), 0));
+			addView(row(c, head, 1, button(c, closeLabel, close), 0));
 			rows = box(c, true);
 			LayoutParams p = new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
 			p.topMargin = dp(8);

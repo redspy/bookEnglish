@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.bookenglish.eink" android:versionCode="1" android:versionName="1.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.bookenglish.eink" android:versionCode="2" android:versionName="1.1.0">
 	<uses-sdk android:minSdkVersion="17" android:targetSdkVersion="17"/>
 	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+	<uses-permission android:name="android.permission.INTERNET"/>
+	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 	<application android:label="BookEnglish" android:icon="@drawable/icon" android:hardwareAccelerated="false" android:largeHeap="true"
 		android:theme="@android:style/Theme.Light.NoTitleBar">
 		<activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait"
