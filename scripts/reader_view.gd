@@ -44,6 +44,7 @@ var _flash := []
 var _auto_left := 0.0
 var _idle := 0.0
 var _minute := -1
+var _volume_held := false
 var _shade := ColorRect.new()
 var _warm := ColorRect.new()
 var _handles := Control.new()
@@ -109,6 +110,8 @@ func _ready() -> void:
 
 
 func shutdown() -> void:
+	Store.settings_changed.disconnect(_on_settings)
+	_hold_volume(false)
 	speaker.stop()
 	DisplayServer.screen_set_keep_on(false)
 	Store.touch()
@@ -130,7 +133,22 @@ func handle_back() -> bool:
 	return true
 
 
+## Volume keys turn pages, except while a text is read aloud or a sheet is open.
+func volume_turns_pages() -> bool:
+	return Store.setting("volume_keys") and not speaker.playing and get_tree().get_nodes_in_group("sheet").is_empty()
+
+
+## Android: keeps the phone volume still while its keys turn pages (tools/patch_activity.py).
+func _hold_volume(on: bool) -> void:
+	if on == _volume_held:
+		return
+	_volume_held = on
+	if OS.get_name() == "Android":
+		JavaClassWrapper.wrap("com.godot.game.GodotApp").setVolumeKeysTurnPages(on)
+
+
 func _process(delta: float) -> void:
+	_hold_volume(volume_turns_pages())
 	_idle += delta
 	if _idle < 120.0 or speaker.playing or auto_turn:
 		record.seconds += delta
@@ -650,7 +668,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		return
 	_idle = 0.0
 	var key: Key = e.keycode
-	if key in [KEY_VOLUMEDOWN, KEY_VOLUMEUP] and not Store.setting("volume_keys"):
+	if key in [KEY_VOLUMEDOWN, KEY_VOLUMEUP] and not volume_turns_pages():
 		return
 	if e.ctrl_pressed:
 		match key:
@@ -723,11 +741,11 @@ func _pointer_move(pos: Vector2, speed: float) -> void:
 	var d := pos - _press
 	match _state:
 		"press":
-			if d.length() < 10.0:
+			if d.length() < 8.0:
 				return
 			if _press.x < 40.0 and absf(d.y) > absf(d.x):
 				_state = "bright"
-			elif absf(d.x) > absf(d.y) * 0.8:
+			elif absf(d.x) > absf(d.y) * 0.6:
 				_start_drag(d)
 			else:
 				_state = "ignore"
@@ -762,6 +780,8 @@ func _drag(d: Vector2) -> void:
 
 
 func _pointer_up(pos: Vector2) -> void:
+	if _state == "press":
+		_pointer_move(pos, _speed) # a very fast swipe may arrive without any movement in between
 	var state := _state
 	_state = ""
 	match state:
@@ -769,8 +789,10 @@ func _pointer_up(pos: Vector2) -> void:
 			_tap(pos)
 		"flip":
 			var toward := (-_speed if _forward else _speed)
-			var amount := (_press.x - pos.x if _forward else pos.x - _press.x) / size.x
-			flip.release(toward > 300.0 or (amount > 0.28 and toward > -300.0))
+			var way := _press.x - pos.x if _forward else pos.x - _press.x
+			var quick := Time.get_ticks_msec() - _press_ms < 350 or toward > 120.0
+			# a short flick is enough; a slow drag has to go a little further; moving back cancels
+			flip.release(toward > -120.0 and way > (16.0 if quick else minf(size.x * 0.12, 60.0)))
 		"select":
 			_end_selection()
 

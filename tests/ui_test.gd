@@ -71,7 +71,7 @@ func move(p: Vector2, v := Vector2.ZERO) -> void:
 	var e := InputEventMouseMotion.new()
 	e.position = p * k
 	e.global_position = e.position
-	e.velocity = v
+	e.velocity = v * k
 	e.button_mask = MOUSE_BUTTON_MASK_LEFT
 	get_viewport().push_input(e)
 
@@ -129,11 +129,29 @@ func portrait() -> void:
 	check(r.page == 1, "drag turns page")
 	press(Vector2(s.x * 0.8, s.y * 0.8))
 	for i in 5:
-		move(Vector2(s.x * (0.8 - 0.02 * i), s.y * 0.8))
-		await wait(0.02)
-	press(Vector2(s.x * 0.72, s.y * 0.8), false)
+		move(Vector2(s.x * 0.8 - 6 * i, s.y * 0.8))
+		await wait(0.1)
+	press(Vector2(s.x * 0.8 - 24, s.y * 0.8), false)
 	await wait(0.9)
-	check(r.page == 1 and not r.flip.busy, "short drag springs back")
+	check(r.page == 1 and not r.flip.busy, "slow short drag springs back")
+	press(Vector2(s.x * 0.8, s.y * 0.8))
+	for x: float in [0.7, 0.5, 0.4, 0.55]:
+		move(Vector2(s.x * x, s.y * 0.8), Vector2(600 if x == 0.55 else -300, 0))
+		await wait(0.03)
+	press(Vector2(s.x * 0.6, s.y * 0.8), false)
+	await wait(0.9)
+	check(r.page == 1, "moving back cancels")
+	press(Vector2(s.x * 0.6, s.y * 0.5))
+	await wait(0.03)
+	move(Vector2(s.x * 0.6 - 12, s.y * 0.5 + 8))
+	await wait(0.03)
+	press(Vector2(s.x * 0.6 - 24, s.y * 0.5 + 12), false)
+	await wait(0.9)
+	check(r.page == 2, "short flick turns page")
+	press(Vector2(s.x * 0.6, s.y * 0.5))
+	press(Vector2(s.x * 0.6 + 40, s.y * 0.5), false) # no movement events at all
+	await wait(0.9)
+	check(r.page == 1, "flick back turns back")
 	press(Vector2(s.x * 0.2, s.y * 0.8))
 	for i in 10:
 		move(Vector2(s.x * (0.2 + 0.05 * i), s.y * 0.8))
@@ -366,6 +384,123 @@ func margins() -> void:
 	var one := word_span(r, 0)
 	check(r.flip.metrics.columns == 1 and absf(one.x - 8.0) < 1.0 and absf(r.size.x - one.y - 60.0) < 1.0, "one page margins: %s" % one)
 	await shot("04-one")
+
+
+func hold(p: Vector2, s: float) -> void:
+	move(p)
+	press(p)
+	await wait(s)
+	press(p, false)
+	await wait(0.4)
+
+
+func sheets() -> int:
+	return get_tree().get_nodes_in_group("sheet").size()
+
+
+func shelf() -> void:
+	main.library.refresh()
+	await wait(0.2)
+	await click(main.library, "책 메뉴")
+	check(sheets() == 1 and main.reader == null, "menu button opens the menu, not the book")
+	await shot("01-menu")
+	main._go_back()
+	await wait(0.2)
+	var cover: Control = find_button(main.library, "책 메뉴").get_parent().get_child(0)
+	var at := cover.get_global_rect().get_center()
+	await hold(at, 0.7)
+	check(sheets() == 1 and main.reader == null, "holding a book opens the menu")
+	main._go_back()
+	await wait(0.2)
+	press(at)
+	for i in 14:
+		move(at - Vector2(0, 6 * i))
+		await wait(0.04)
+	press(at - Vector2(0, 84), false)
+	await wait(0.3)
+	check(sheets() == 0, "no menu after moving")
+	if main.reader == null:
+		await tap(at)
+	await wait(0.5)
+	check(main.reader != null, "tap opens the book")
+	main.close_book()
+	await wait(0.3)
+	# view settings for one book or for all
+	var a := id_of("The Red Ball")
+	var b := id_of("I See a Cat")
+	main.open_book(a)
+	await wait(0.4)
+	main.reader.menu.open_settings()
+	await wait(0.4)
+	await shot("02-settings")
+	await click(main.reader.menu, "이 설정을 모든 책에 적용")
+	check(sheets() == 0, "sheet closes")
+	Store.set_own_view(true)
+	Store.set_setting("font_size", 30)
+	Store.set_setting("theme", "night")
+	Store.set_setting("brightness", 0.8)
+	await wait(0.2)
+	check(main.reader._cfg.size == 30 and Ui.dark, "own settings count in this book")
+	main.close_book()
+	await wait(0.2)
+	check(Store.setting("font_size") == 21 and not Ui.dark and Store.setting("brightness") == 0.8, "other books keep the shared settings")
+	main.open_book(b)
+	await wait(0.4)
+	check(main.reader._cfg.size == 21, "other book unchanged")
+	Store.set_own_view(true)
+	Store.set_setting("font_size", 40)
+	main.close_book()
+	main.open_book(a)
+	await wait(0.4)
+	main.reader.menu.open_settings()
+	await wait(0.4)
+	await shot("03-own")
+	await click(main.reader.menu, "이 설정을 모든 책에 적용")
+	main.close_book()
+	main.open_book(b)
+	await wait(0.4)
+	check(main.reader._cfg.size == 30 and not Store.has_own_view(), "applied to all books")
+	# volume keys
+	var r: ReaderView = main.reader
+	check(r.volume_turns_pages() and r._volume_held, "volume keys belong to the reader")
+	r.menu.open_settings()
+	await wait(0.2)
+	check(not r._volume_held, "volume is free while a sheet is open")
+	main._go_back()
+	Store.set_setting("volume_keys", false)
+	await wait(0.2)
+	check(not r._volume_held, "volume is free when switched off")
+
+
+func fonts() -> void:
+	var bg := ColorRect.new()
+	bg.color = Color.WHITE
+	bg.size = size
+	bg.z_index = 90
+	add_child(bg)
+	var y := 4.0
+	var seen := {}
+	for key: String in ReadingTheme.FONTS:
+		var f := ReadingTheme.fonts(key)
+		var widths := []
+		for i in 4:
+			var l := Label.new()
+			l.text = "%s: The quick brown fox — “it’s” café 12 가을 하늘 똠방각하" % key
+			l.add_theme_font_override("font", f[i])
+			l.add_theme_font_size_override("font_size", 23)
+			l.add_theme_color_override("font_color", Color.BLACK)
+			l.position = Vector2(8, y)
+			bg.add_child(l)
+			y += 29
+			widths.append(f[i].get_string_size("Hamburgefonstiv", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x)
+			for c in "Aé“”’—…가똠힣":
+				check(f[i].has_char(c.unicode_at(0)), "%s %d has %s" % [key, i, c])
+		seen[snappedf(widths[0], 0.1)] = true
+		# the Korean fonts have equal widths in both weights, so compare the files as well
+		check(absf(widths[0] - widths[1]) > 0.5 or f[0].base_font != f[1].base_font, "%s bold is different: %s" % [key, widths])
+		y += 6
+	check(seen.size() == ReadingTheme.FONTS.size(), "all fonts differ: %s" % [seen.keys()])
+	await shot("all")
 
 
 func textbook() -> void:

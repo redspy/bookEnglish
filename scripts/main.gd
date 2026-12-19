@@ -83,6 +83,7 @@ func open_book(id: String) -> void:
 	if not book.open(Store.book_file(id)):
 		toast(book.error)
 		return
+	Store.set_reading(id)
 	reader = ReaderView.new()
 	reader.setup(id, book)
 	reader.closed.connect(close_book)
@@ -97,6 +98,7 @@ func close_book() -> void:
 	reader.shutdown()
 	reader.queue_free()
 	reader = null
+	Store.set_reading("")
 	library.visible = true
 	library.refresh()
 	Store.flush()

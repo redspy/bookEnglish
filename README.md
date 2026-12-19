@@ -5,7 +5,7 @@ Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어책 6권(각 10쪽
 ## 실행과 빌드
 
 - 실행: Godot 4.7에서 `project.godot`을 열고 F5
-- Android: `godot --headless --path . --export-release Android build/BookEnglish.apk` (서명 키는 `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD` 환경 변수로 지정)
+- Android: `GODOT=<godot 콘솔 실행 파일> bash tools/build_android.sh` (음량 단추 처리를 넣으려고 Gradle로 빌드하며 JDK 17과 Android SDK가 필요합니다. 서명 키는 `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD` 환경 변수로 지정)
 - Windows: `godot --headless --path . --export-release Windows build/BookEnglish.exe`
 - 테스트: `GODOT=<godot 콘솔 실행 파일> bash tests/run.sh <작업 폴더>`
 
@@ -18,6 +18,9 @@ Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어책 6권(각 10쪽
 | 낱말 길게 누르기 (끌면 문장 선택) | 뜻, 하이라이트, 메모, 듣기, 복사, 찾기, 웹 사전 |
 | 왼쪽 가장자리에서 위아래로 끌기 | 밝기 |
 | 두 손가락, Ctrl+휠 | 글자 크기 |
+| 서재에서 책 길게 누르기, 점 세 개 단추 | 책 메뉴 (즐겨찾기, 정보, 삭제 등) |
+
+보기 설정은 모든 책이 함께 쓰며, ‘이 책만 따로 설정’을 켜면 그 책만 다르게 볼 수 있습니다.
 
 ## 구조
 
@@ -27,4 +30,4 @@ Godot 4.7로 만든 EPUB 리더입니다. 아주 쉬운 영어책 6권(각 10쪽
 - `scripts/reader_view.gd`, `reader_menu.gd`: 읽기 화면, `library_view.gd`: 서재, `store.gd`: 저장
 - `tools/build_books.py`: 기본 책 생성기. 글과 그림은 `tools/stories.py`, 낱말 뜻은 `assets/dict.json`
 
-글꼴(Andika, Literata, 나눔고딕)은 SIL OFL 1.1이며 사용 조건은 `assets/fonts`에 있습니다.
+글꼴(Andika, Literata, KoPub 바탕체, 나눔고딕)은 SIL OFL 1.1이며 사용 조건은 `assets/fonts`에 있습니다.

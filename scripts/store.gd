@@ -12,12 +12,17 @@ const DEFAULTS := {
 	"indent": true, "justify": true, "brightness": 1.0, "warmth": 0.0, "flip": "curl", "flip_time": 0.6, "two_pages": true, "status_bar": true,
 	"keep_awake": true, "volume_keys": true, "auto_seconds": 20, "tts_rate": 0.8, "sort": "recent", "filter": "all",
 }
+## Settings that a book can keep for itself; all others always count for the whole app.
+const VIEW_KEYS := ["theme", "day_theme", "font", "font_size", "line_spacing", "paragraph_spacing",
+	"margin1_left", "margin1_right", "margin1_top", "margin1_bottom", "margin2_left", "margin2_right", "margin2_top", "margin2_bottom",
+	"indent", "justify", "flip", "flip_time", "two_pages", "status_bar"]
 const BUILTIN_DIR := "res://books"
 
 var root := "user://"
 var settings := {}
 var books := {} ## id -> record
 var _dirty := false
+var _reading := "" ## the open book, whose own view settings count
 var _dict := {}
 var _known_builtins: Array = []
 
@@ -64,13 +69,55 @@ func flush() -> void:
 
 
 func setting(key: String) -> Variant:
-	return settings.get(key, DEFAULTS[key])
+	return _own_view().get(key, settings.get(key, DEFAULTS[key]))
 
 
 func set_setting(key: String, value: Variant) -> void:
-	if settings.get(key, DEFAULTS[key]) == value:
+	if setting(key) == value:
 		return
-	settings[key] = value
+	if key in VIEW_KEYS and has_own_view():
+		_own_view()[key] = value
+	else:
+		settings[key] = value
+	touch()
+	settings_changed.emit()
+
+
+func _own_view() -> Dictionary:
+	return books[_reading].get("view", {}) if books.has(_reading) else {}
+
+
+## Tells which book is open, "" for none.
+func set_reading(id: String) -> void:
+	_reading = id
+	settings_changed.emit()
+
+
+func has_own_view() -> bool:
+	return not _own_view().is_empty()
+
+
+## Gives the open book its own copy of the view settings, or returns it to the shared ones.
+func set_own_view(on: bool) -> void:
+	if on == has_own_view() or not books.has(_reading):
+		return
+	if on:
+		var view := {}
+		for key: String in VIEW_KEYS:
+			view[key] = setting(key)
+		books[_reading].view = view
+	else:
+		books[_reading].erase("view")
+	touch()
+	settings_changed.emit()
+
+
+## Makes the view of the open book the shared one and drops what other books kept for themselves.
+func use_view_for_all() -> void:
+	for key: String in VIEW_KEYS:
+		settings[key] = setting(key)
+	for id: String in books:
+		books[id].erase("view")
 	touch()
 	settings_changed.emit()
 

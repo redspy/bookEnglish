@@ -175,9 +175,37 @@ func _empty_note() -> Control:
 	return v
 
 
+## Opens the book when tapped and its menu when held or right-clicked.
+func _book_button(id: String, kind: String) -> Button:
+	var state := {"held": false, "from": Vector2.ZERO}
+	var b := Ui.button("", func() -> void:
+		if not state.held:
+			open_requested.emit(id), kind)
+	var hold := Timer.new()
+	hold.one_shot = true
+	hold.wait_time = 0.45
+	b.add_child(hold)
+	b.button_down.connect(func() -> void:
+		state.held = false
+		hold.start())
+	b.button_up.connect(hold.stop)
+	hold.timeout.connect(func() -> void:
+		state.held = true
+		Input.vibrate_handheld(15)
+		_open_menu(id))
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			state.from = e.global_position
+			if e.button_index == MOUSE_BUTTON_RIGHT:
+				_open_menu(id)
+		elif e is InputEventMouseMotion and e.global_position.distance_to(state.from) > 12.0:
+			hold.stop()) # the shelf is being scrolled
+	return b
+
+
 func _continue_card(id: String) -> Control:
 	var r: Dictionary = Store.books[id]
-	var b := Ui.button("", func() -> void: open_requested.emit(id))
+	var b := _book_button(id, "")
 	for s: String in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(s, Ui.box(Ui.surface() if s == "normal" else Ui.soft(), 16))
 	b.custom_minimum_size = Vector2(0, 124)
@@ -249,7 +277,7 @@ func _cover(id: String, s: Vector2) -> Control:
 
 func _card(id: String, width: float) -> Control:
 	var r: Dictionary = Store.books[id]
-	var b := Ui.button("", func() -> void: open_requested.emit(id), "Flat")
+	var b := _book_button(id, "Flat")
 	var cover_h := floorf(width * 4.0 / 3.0)
 	b.custom_minimum_size = Vector2(width, cover_h + 74)
 	for s: String in ["normal", "hover", "pressed"]:
@@ -288,11 +316,14 @@ func _card(id: String, width: float) -> Control:
 	more.expand_icon = true # otherwise the unthemed icon size would stretch the button
 	more.position = Vector2(width - 38, cover_h + 4)
 	more.size = Vector2(44, 44)
-	b.add_child(more)
-	b.gui_input.connect(func(e: InputEvent) -> void:
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-			_open_menu(id))
-	return b
+	# beside the book button, not inside it: buttons pass events on to their parent, which would open the book
+	var card := Control.new()
+	card.custom_minimum_size = b.custom_minimum_size
+	card.mouse_filter = MOUSE_FILTER_PASS
+	b.size = b.custom_minimum_size
+	card.add_child(b)
+	card.add_child(more)
+	return card
 
 
 func _open_menu(id: String) -> void:

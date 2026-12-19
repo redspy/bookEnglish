@@ -1,5 +1,6 @@
 .godot/
 .import/
 build/
+android/
 __pycache__/
 *.tmp

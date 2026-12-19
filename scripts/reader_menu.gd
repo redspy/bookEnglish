@@ -446,8 +446,9 @@ func open_settings() -> void:
 			chip.add_theme_color_override(c, Color(t.fg))
 		themes.add_child(chip)
 	b.add_child(themes)
+	_scope(b, s)
 	_stepper(b, "글자 크기", "font_size", 1, 12, 48, "%d")
-	_choice(b, "글꼴", "font", ReadingTheme.FONTS)
+	_choice(b, "글꼴", "font", ReadingTheme.FONTS, func(key: String) -> Font: return ReadingTheme.fonts(key)[0])
 	_choice(b, "넘김 효과", "flip", FLIPS)
 	_slide(b, "넘김 시간", "flip_time", 0.2, 1.4, 0.1, "%.1f초")
 	_slide(b, "밝기", "brightness", 0.1, 1.0, 0.01, "")
@@ -461,6 +462,25 @@ func open_settings() -> void:
 	_switch(b, "머리글과 쪽 번호 보기", "status_bar")
 	_switch(b, "읽는 동안 화면 켜 두기", "keep_awake")
 	_switch(b, "음량 단추로 책장 넘기기", "volume_keys")
+	b.add_child(Ui.label("켜 두면 책을 읽는 동안 휴대폰 음량은 바뀌지 않습니다. 소리 내어 읽는 중에는 음량이 조절됩니다.", "Dim", true))
+
+
+## Which books the view settings count for.
+func _scope(parent: Control, sheet: Sheet) -> void:
+	var own := Store.has_own_view()
+	var only := Ui.button("켜짐" if own else "꺼짐", func() -> void:
+		Store.set_own_view(not own)
+		sheet.close()
+		open_settings.call_deferred())
+	only.toggle_mode = true
+	only.button_pressed = own
+	only.custom_minimum_size.x = 72
+	_setting_row(parent, "이 책만 따로 설정", [only])
+	parent.add_child(Ui.label("지금 바꾸는 보기 설정은 %s 적용됩니다. 밝기, 화면 켜 두기, 음량 단추는 늘 모든 책에 함께 적용됩니다." % ("이 책에만" if own else "따로 설정하지 않은 모든 책에"), "Dim", true))
+	parent.add_child(Ui.button("이 설정을 모든 책에 적용", func() -> void:
+		Store.use_view_for_all()
+		sheet.close()
+		reader.message.emit("보기 설정을 모든 책에 적용했습니다.", "", Callable())))
 
 
 ## Four margins for each way of viewing; opens on the view that is in use.
@@ -539,7 +559,7 @@ func _switch(parent: Control, title: String, key: String) -> void:
 	_setting_row(parent, title, [b])
 
 
-func _choice(parent: Control, title: String, key: String, options: Dictionary) -> void:
+func _choice(parent: Control, title: String, key: String, options: Dictionary, font_of := Callable()) -> void:
 	parent.add_child(Ui.label(title))
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 6)
@@ -553,5 +573,7 @@ func _choice(parent: Control, title: String, key: String, options: Dictionary) -
 				again.call_deferred(again), "Primary" if Store.setting(key) == o else "")
 			b.custom_minimum_size.y = 40
 			b.add_theme_font_size_override("font_size", 14)
+			if font_of.is_valid():
+				b.add_theme_font_override("font", font_of.call(o))
 			flow.add_child(b)
 	fill.call(fill)
