@@ -47,7 +47,7 @@ func builtins() -> void:
 		files += 1
 		var b := EpubBook.new()
 		check(b.open("res://books/" + f), f + " opens")
-		check(b.spine.size() == 2 and b.toc.size() == (16 if f.begins_with("lv2") else 11), f + " structure")
+		check(b.spine.size() == 2 and b.toc.size() == 6 + 5 * int(f[2]), f + " structure")
 		check(b.cover_path().ends_with("cover.svg"), f + " cover")
 		for s: Vector2 in [Vector2(468, 812), Vector2(320, 560), Vector2(460, 620)]:
 			var l := ChapterLayout.new(b, b.load_chapter(1), config(s.x, s.y))
@@ -56,8 +56,8 @@ func builtins() -> void:
 			for i in b.toc.size() - 1:
 				check(l.page_of(l.chapter.anchors["p%d" % (i + 1)]) == i, "%s anchor p%d" % [f, i + 1])
 		b.close()
-	check(files == 16, "sixteen books")
-	check(Store.books.size() == 16, "sixteen books installed")
+	check(files == 21, "twenty-one books")
+	check(Store.books.size() == 21, "twenty-one books installed")
 	for id: String in Store.books:
 		check(FileAccess.file_exists(Store.cover_file(id)), "cover picture")
 	# a library of 1.6.0: one book was read, another one deleted
@@ -75,10 +75,10 @@ func builtins() -> void:
 		Store._known_builtins.erase("lv1-" + f)
 		Store._known_builtins.append(f)
 	Store._install_builtins(false)
-	check(Store.books.size() == 15 and not Store.books.has("old") and not FileAccess.file_exists(Store.book_file("old")), "old copy replaced")
+	check(Store.books.size() == 20 and not Store.books.has("old") and not FileAccess.file_exists(Store.book_file("old")), "old copy replaced")
 	check(Store.books[read].title == "LV.1 The Red Ball" and Store.books[read].offset == 77 and FileAccess.file_exists(Store.book_file(read)), "reading record kept")
 	Store.restore_builtins()
-	check(Store.books.size() == 16, "deleted book restored")
+	check(Store.books.size() == 21, "deleted book restored")
 
 
 func special(fx: String) -> void:
@@ -229,13 +229,13 @@ func importing(fx: String) -> void:
 	for bad: String in ["drm", "nobook", "broken", "missing"]:
 		var x: Dictionary = Store.import_epub(fx + "/%s.epub" % bad)
 		check(not x.ok and not x.message.is_empty(), bad + " refused: " + x.message)
-	check(DirAccess.get_files_at(Store.root + "books").size() == 17, "no leftovers")
+	check(DirAccess.get_files_at(Store.root + "books").size() == 22, "no leftovers")
 	Store.books[r.id].bookmarks.append({"chapter": 1, "offset": 5, "text": "t", "time": 0})
 	Store.touch()
 	Store.flush()
 	Store.books = {}
 	Store._load()
-	check(Store.books.size() == 17 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
+	check(Store.books.size() == 22 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
 	Store.remove_book(r.id)
 	check(not FileAccess.file_exists(Store.book_file(r.id)), "removed")
 	Store.settings = {"margin": 40.0}

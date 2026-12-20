@@ -102,10 +102,10 @@ public class CoreTest {
 
 	static void builtins(File dir, Layout.Meter m) throws Exception {
 		File[] books = dir.listFiles();
-		check(books.length == 16, "sixteen books");
+		check(books.length == 21, "twenty-one books");
 		for (File f : books) {
 			Epub b = new Epub(f);
-			check(b.spine.size() == 2 && b.toc.size() == (f.getName().startsWith("lv2") ? 16 : 11), f.getName() + " structure");
+			check(b.spine.size() == 2 && b.toc.size() == 6 + 5 * (f.getName().charAt(2) - '0'), f.getName() + " structure");
 			check(b.coverPath().endsWith("cover.png") && b.imageSize(b.coverPath())[0] > 300, f.getName() + " cover " + b.coverPath());
 			for (float[] s : new float[][] { { 690, 900 }, { 620, 860 } }) {
 				Layout l = new Layout(b, b.chapter(1), config(m, s[0], s[1], 28)).run();

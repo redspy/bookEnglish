@@ -16,6 +16,7 @@ from fontTools.ttLib import TTFont
 from stories import BOOKS
 from tales import TALES
 from tales2 import TALES2
+from tales3 import TALES3
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTHOR = "Easy English Books"
@@ -80,7 +81,7 @@ READ = "p.read { text-indent: 0; font-size: 1.1em; margin: 0 0 0.4em 0; }\n"  # 
 
 def build(b):
     pages, files, e, level = b["pages"], {}, html.escape, b.get("level", 1)
-    assert len(pages) == (10 if level == 1 else 15)
+    assert len(pages) == 5 + 5 * level
     name = f"LV.{level} {b['title']}"
     body = ""
     for i, (title, text, art) in enumerate(pages, 1):
@@ -94,7 +95,7 @@ def build(b):
     files["images/cover.svg"] = cover_svg(b)
     files["cover.xhtml"] = XH % (e(b["title"]), '<p class="cover"><img src="images/cover.svg" alt="Cover"/></p>')
     files["story.xhtml"] = XH % (e(b["title"]), body)
-    files["style.css"] = CSS + (READ if level > 1 else "" if "cover" in b else BIG)
+    files["style.css"] = CSS + (READ.replace("1.1em", "1em") if level > 2 else READ if level > 1 else "" if "cover" in b else BIG)
     items = [("cover.xhtml", "Cover")] + [(f"story.xhtml#p{i}", f"{i}. {p[0]}") for i, p in enumerate(pages, 1)]
     files["nav.xhtml"] = XH % ("Contents", '<nav epub:type="toc"><h1>Contents</h1><ol>'
                                + "".join(f'<li><a href="{h}">{e(t)}</a></li>' for h, t in items) + "</ol></nav>")
@@ -138,7 +139,7 @@ def build(b):
 
 if __name__ == "__main__":
     vocab = set()
-    for b in BOOKS + TALES + TALES2:
+    for b in BOOKS + TALES + TALES2 + TALES3:
         out, files = build(b)
         for n, d in files.items():
             if not n.endswith(".css"):
