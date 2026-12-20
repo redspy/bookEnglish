@@ -215,11 +215,16 @@ func show_selection(area: Rect2) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	_select.add_child(v)
-	if not text.contains(" "):
-		var meaning := Store.lookup(text)
-		if not meaning.is_empty():
-			var l := Ui.label("%s  %s" % [Store.clean_word(text), meaning], "", true)
-			v.add_child(l)
+	var finder: WordFinder
+	var meaning_label: Label
+	if not WordFinder.words_of(text).is_empty():
+		var word := Store.clean_word(text)
+		var meaning := "" if word.contains(" ") else Store.lookup(text)
+		meaning_label = Ui.label("%s  %s" % [word, meaning if not meaning.is_empty() else "뜻을 찾는 중…"], "", true)
+		v.add_child(meaning_label)
+		if meaning.is_empty():
+			finder = WordFinder.new()
+			_select.add_child(finder) # closing the toolbar stops the search
 	if not old.is_empty() and not old.note.is_empty():
 		v.add_child(Ui.label("메모: " + old.note, "", true))
 	var colors := Ui.row([], 6)
@@ -248,10 +253,29 @@ func show_selection(area: Rect2) -> void:
 			open_search(Store.clean_word(text))),
 		Ui.tool_button("dict", "웹 사전", func() -> void: OS.shell_open("https://en.dict.naver.com/#/search?query=" + Store.clean_word(text).left(100).uri_encode())),
 	], 0))
+	await _place_selection(area)
+	if finder:
+		_show_meaning(finder, meaning_label, text, area)
+
+
+func _show_meaning(finder: WordFinder, label: Label, text: String, area: Rect2) -> void:
+	var meaning: String = await finder.find(text)
+	if not is_instance_valid(label) or label.is_queued_for_deletion():
+		return
+	var word := Store.clean_word(text)
+	if meaning.is_empty():
+		label.text = word + ("  뜻을 받지 못했습니다. 인터넷 연결을 확인해 주세요." if finder.failed else "  사전에 뜻이 없습니다.")
+	else:
+		label.text = (meaning if meaning.begins_with(word.get_slice(" ", 0) + "  ") else word + "  " + meaning) + "  (Wiktionary)"
+	_place_selection(area)
+
+
+func _place_selection(area: Rect2) -> void:
 	var w := minf(size.x - 24.0, 330.0)
 	_select.size = Vector2(w, 0)
+	var shown := _select
 	await get_tree().process_frame
-	if _select == null:
+	if _select == null or _select != shown:
 		return
 	_select.size = Vector2(w, 0)
 	var h := _select.get_combined_minimum_size().y

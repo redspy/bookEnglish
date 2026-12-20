@@ -33,6 +33,7 @@ func _process(_delta: float) -> void:
 
 func _ready() -> void:
 	OS.add_logger(guard)
+	WordFinder.site = "http://nowhere.invalid/%s"
 	for a in OS.get_cmdline_user_args():
 		args[a.get_slice("=", 0).trim_prefix("--")] = a.get_slice("=", 1)
 	main = load("res://main.tscn").instantiate()
@@ -177,6 +178,7 @@ func portrait() -> void:
 	await wait(0.3)
 	check(r.selected_text() == "kicks", "long press selects word")
 	await shot("06-select")
+	await meaning_from_internet(r)
 	await click(r.menu, "하이라이트")
 	check(r.record.highlights.size() == 1, "highlight stored")
 	await tap(p)
@@ -682,6 +684,39 @@ func exit_closed() -> void:
 	await wait(0.5)
 
 
+## The toolbar of a selection shows the meaning that comes from the internet by itself.
+func meaning_from_internet(r: ReaderView) -> void:
+	var web := FakeSite.new()
+	add_child(web)
+	web.server.listen(0, "127.0.0.1")
+	WordFinder.site = "http://127.0.0.1:%d/%%s" % web.server.get_local_port()
+	var query := "/w/api.php?action=query&format=json&formatversion=2&prop=revisions&rvprop=content&rvslots=main&titles="
+	var page := func(title: String, text: String) -> PackedByteArray:
+		return JSON.stringify({"query": {"pages": [{"title": title, "revisions": [{"slots": {"main": {"content": "==English==\n===Verb===\n" + text}}}]}]}}).to_utf8_buffer()
+	var area := r.flip.view().range_rect(r.selection.x, r.selection.y)
+	Store._dict = {"the": "그"} # as if the app did not know the word
+	r.menu.show_selection(area)
+	await wait(0.5)
+	check(meaning_shown(r) == "kicks  뜻을 받지 못했습니다. 인터넷 연결을 확인해 주세요.", "without an answer: " + meaning_shown(r))
+	web.pages["/en" + query + "kicks|kicks/translations".uri_encode()] = page.call("kicks", "# {{infl of|en|kick||s-verb-form}}")
+	web.pages["/en" + query + "kick|kick/translations".uri_encode()] = page.call("kick", "* Korean: {{t|ko|걷어차다}}, {{t|ko|발로 차다}}")
+	r.menu.show_selection(area)
+	await wait(0.5)
+	check(meaning_shown(r) == "kicks  (kick) 동사 걷어차다, 발로 차다  (Wiktionary)", "meaning from the internet: " + meaning_shown(r))
+	var place := r.menu._select.get_global_rect()
+	check(not place.intersects(area) and get_viewport_rect().encloses(place), "the toolbar stays beside the word")
+	await shot("06-select-online")
+	Store._dict = {}
+	r.menu.show_selection(area)
+	await wait(0.2)
+	web.queue_free()
+	WordFinder.site = "http://nowhere.invalid/%s"
+
+
+func meaning_shown(r: ReaderView) -> String:
+	return (r.menu._select.find_children("*", "Label", true, false)[0] as Label).text
+
+
 ## Answers like Project Gutenberg, from this computer.
 class FakeSite extends Node:
 	var server := TCPServer.new()
@@ -753,7 +788,7 @@ func free_books() -> void:
 	await wait(0.3)
 	await click(main, "서재에 넣기")
 	await wait(0.6)
-	check(find_button(main, "지금 읽기") == null and find_button(main, "다시 하기") != null and Store.books.size() == 21, "a damaged book is refused")
+	check(find_button(main, "지금 읽기") == null and find_button(main, "다시 하기") != null and Store.books.size() == 26, "a damaged book is refused")
 	main._go_back()
 	await wait(0.2)
 	check(sheets() == 1, "back closes only the book's page")
@@ -762,7 +797,7 @@ func free_books() -> void:
 	await shot("03-book")
 	await click(main, "서재에 넣기")
 	await wait(0.6)
-	check(Store.books.size() == 22 and not FileAccess.file_exists(Store.book_file("download") + ".part"), "downloaded to the shelf")
+	check(Store.books.size() == 27 and not FileAccess.file_exists(Store.book_file("download") + ".part"), "downloaded to the shelf")
 	await shot("04-added")
 	await click(main, "지금 읽기")
 	await wait(0.6)

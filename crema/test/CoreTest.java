@@ -3,12 +3,14 @@ import com.bookenglish.eink.core.Chapter.Block;
 import com.bookenglish.eink.core.Catalog;
 import com.bookenglish.eink.core.Epub;
 import com.bookenglish.eink.core.Layout;
+import com.bookenglish.eink.core.Words;
 
 import java.awt.Font;
 import java.awt.font.FontRenderContext;
 import java.io.File;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Runs on the computer: java CoreTest PROJECT_DIR FIXTURE_DIR CREMA_BOOKS_DIR */
@@ -95,6 +97,7 @@ public class CoreTest {
 			}
 		}
 		catalog();
+		words();
 		check(Epub.resolve("a/b/c.html", "../d%20e/f.png#x").equals("a/d e/f.png") && Epub.resolve("c.html", "#x").equals("c.html"), "paths");
 		System.out.println(count + " checks, " + fails + " failed");
 		System.exit(fails > 0 ? 1 : 0);
@@ -102,7 +105,7 @@ public class CoreTest {
 
 	static void builtins(File dir, Layout.Meter m) throws Exception {
 		File[] books = dir.listFiles();
-		check(books.length == 21, "twenty-one books");
+		check(books.length == 26, "twenty-six books");
 		for (File f : books) {
 			Epub b = new Epub(f);
 			check(b.spine.size() == 2 && b.toc.size() == 6 + 5 * (f.getName().charAt(2) - '0'), f.getName() + " structure");
@@ -185,6 +188,39 @@ public class CoreTest {
 		check(b.title.equals("T") && b.author.equals("Potter, B., 1866-1943") && b.summary.equals("Good.") && b.ease == 72.4f && b.language.equals("English")
 				&& b.epub.equals("https://x/1.epub3.images") && b.size == 2048 && b.pictures && b.rights.startsWith("Public domain"), "page of a free book");
 		check(Catalog.book("<feed><entry><title>Sound only</title></entry></feed>") == null, "book without EPUB");
+	}
+
+	/** Shortened pages of Wiktionary. */
+	static void words() throws Exception {
+		final Map<String, String> en = new HashMap<>(), ko = new HashMap<>();
+		en.put("candle", "==English==\n===Noun===\n# A light.\n====Translations====\n* Korean: {{t+|ko|양초}}, {{t|ko|납촉(蠟燭)}}, {{t|ko|랍촉(蠟燭)}}, {{t|ko|[[초|초]][[-를]]}}\n==Danish==\n===Verb===\n* {{t|ko|가짜}}");
+		en.put("whispered", "==English==\n===Verb===\n{{head|en|verb form}}\n# {{infl of|en|whisper||ed-form}}");
+		en.put("whisper", "==English==\n===Noun===\n* Korean: {{t|ko|속삭임}}\n===Verb===\n{{see translation subpage|Verb}}");
+		en.put("whisper/translations", "==English==\n===Verb===\n* Korean: {{t+|ko|속삭이다}}");
+		en.put("look after", "==English==\n===Verb===\n* Korean: {{t|ko|돌보다}}");
+		en.put("faintly", "==English==\n===Adverb===\n# In a faint manner.");
+		ko.put("faintly", "== 영어 ==\n=== 부사 ===\n# [[희미하다|희미하게]]. 〔weak〕\n#: 보기\n== 독일어 ==\n# 가짜");
+		Words.Source source = new Words.Source() {
+			@Override
+			public Map<String, String> pages(String language, List<String> titles) {
+				Map<String, String> out = new HashMap<>(language.equals("en") ? en : ko);
+				out.keySet().retainAll(titles);
+				return out;
+			}
+
+			@Override
+			public String own(String word) {
+				return "";
+			}
+		};
+		en.put("zeal", "==English==\n===Noun===\n# {{lb|en|formal}} The [[fervour]] of a {{l|en|person}}.");
+		en.put("parlour", "==English==\n===Noun===\n# {{standard spelling of|en|from=UK|whisper}}");
+		String[] cases = { "parlour", "(whisper) 동사 속삭이다 / 명사 속삭임", "zeal", "The fervour of a person.", "“Candle,”", "명사 양초, 납촉, 초를", "whispered", "(whisper) 동사 속삭이다 / 명사 속삭임", "Look after", "동사 돌보다", "faintly", "희미하게", "faintly zzz", "faintly  희미하게", "zzz", "" };
+		for (int i = 0; i < cases.length; i += 2) {
+			String got = Words.find(cases[i], source);
+			check(got.equals(cases[i + 1]), "meaning of " + cases[i] + ": " + got);
+		}
+		check(Words.of("one two three").isEmpty() && Words.of("한글").isEmpty() && Words.of("“Tom’s dog.”").toString().equals("[Tom, dog]"), "words of a selection");
 	}
 
 	/** Justified Korean text has no wide holes. */

@@ -80,7 +80,16 @@ final class Net {
 				return c;
 			}
 			String to = c.getHeaderField("Location");
+			int pause = c.getHeaderFieldInt("Retry-After", 5);
 			c.disconnect();
+			if (code == 429 && i == 0) { // too many questions in a short time
+				try {
+					Thread.sleep(1000L * Math.max(1, Math.min(pause, 15)));
+				} catch (InterruptedException e) {
+					throw new IOException(e);
+				}
+				continue;
+			}
 			if (code < 300 || code > 399 || to == null) {
 				throw new IOException("answer " + code + " from " + url);
 			}

@@ -26,6 +26,7 @@ func _ready() -> void:
 	importing(fx)
 	sentences()
 	catalog()
+	words()
 	print("%d checks, %d failed" % [count, fails])
 	get_tree().quit(1 if fails else 0)
 
@@ -56,8 +57,8 @@ func builtins() -> void:
 			for i in b.toc.size() - 1:
 				check(l.page_of(l.chapter.anchors["p%d" % (i + 1)]) == i, "%s anchor p%d" % [f, i + 1])
 		b.close()
-	check(files == 21, "twenty-one books")
-	check(Store.books.size() == 21, "twenty-one books installed")
+	check(files == 26, "twenty-six books")
+	check(Store.books.size() == 26, "twenty-six books installed")
 	for id: String in Store.books:
 		check(FileAccess.file_exists(Store.cover_file(id)), "cover picture")
 	# a library of 1.6.0: one book was read, another one deleted
@@ -75,10 +76,10 @@ func builtins() -> void:
 		Store._known_builtins.erase("lv1-" + f)
 		Store._known_builtins.append(f)
 	Store._install_builtins(false)
-	check(Store.books.size() == 20 and not Store.books.has("old") and not FileAccess.file_exists(Store.book_file("old")), "old copy replaced")
+	check(Store.books.size() == 25 and not Store.books.has("old") and not FileAccess.file_exists(Store.book_file("old")), "old copy replaced")
 	check(Store.books[read].title == "LV.1 The Red Ball" and Store.books[read].offset == 77 and FileAccess.file_exists(Store.book_file(read)), "reading record kept")
 	Store.restore_builtins()
-	check(Store.books.size() == 21, "deleted book restored")
+	check(Store.books.size() == 26, "deleted book restored")
 
 
 func special(fx: String) -> void:
@@ -229,13 +230,13 @@ func importing(fx: String) -> void:
 	for bad: String in ["drm", "nobook", "broken", "missing"]:
 		var x: Dictionary = Store.import_epub(fx + "/%s.epub" % bad)
 		check(not x.ok and not x.message.is_empty(), bad + " refused: " + x.message)
-	check(DirAccess.get_files_at(Store.root + "books").size() == 22, "no leftovers")
+	check(DirAccess.get_files_at(Store.root + "books").size() == 27, "no leftovers")
 	Store.books[r.id].bookmarks.append({"chapter": 1, "offset": 5, "text": "t", "time": 0})
 	Store.touch()
 	Store.flush()
 	Store.books = {}
 	Store._load()
-	check(Store.books.size() == 22 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
+	check(Store.books.size() == 27 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
 	Store.remove_book(r.id)
 	check(not FileAccess.file_exists(Store.book_file(r.id)), "removed")
 	Store.settings = {"margin": 40.0}
@@ -274,3 +275,16 @@ func catalog() -> void:
 		"ease": 72.4, "epub": "https://x/1.epub3.images", "size": 2048, "pictures": true}, "page of a free book %s" % b)
 	check(Catalog.book("<feed><entry><title>Sound only</title></entry></feed>").is_empty(), "book without EPUB")
 	check(Catalog.ease_name(95) == "매우 쉬움" and Catalog.ease_name(72.4) == "조금 쉬움" and Catalog.ease_name(10) == "매우 어려움", "reading ease")
+
+
+## Shortened pages of Wiktionary.
+func words() -> void:
+	var f := WordFinder.new()
+	f._en = {"candle": "==English==\n===Noun===\n# A light.\n====Translations====\n* Korean: {{t+|ko|양초}}, {{t|ko|납촉(蠟燭)}}, {{t|ko|랍촉(蠟燭)}}, {{t|ko|[[초|초]][[-를]]}}\n==Danish==\n===Verb===\n* {{t|ko|가짜}}", "whispered": "==English==\n===Verb===\n{{head|en|verb form}}\n# {{infl of|en|whisper||ed-form}}", "whisper": "==English==\n===Noun===\n* Korean: {{t|ko|속삭임}}\n===Verb===\n{{see translation subpage|Verb}}", "whisper/translations": "==English==\n===Verb===\n* Korean: {{t+|ko|속삭이다}}", "look after": "==English==\n===Verb===\n* Korean: {{t|ko|돌보다}}", "faintly": "==English==\n===Adverb===\n# In a faint manner."}
+	f._ko = {"faintly": "== 영어 ==\n=== 부사 ===\n# [[희미하다|희미하게]]. 〔weak〕\n#: 보기\n== 독일어 ==\n# 가짜"}
+	f._en["zeal"] = "==English==\n===Noun===\n# {{lb|en|formal}} The [[fervour]] of a {{l|en|person}}."
+	f._en["parlour"] = "==English==\n===Noun===\n# {{standard spelling of|en|from=UK|whisper}}"
+	for c: Array in [["parlour", "(whisper) 속삭이다"], ["zeal", "The fervour of a person."], ["Candle", "명사 양초, 납촉, 초를"], ["whispered", "(whisper) 속삭이다"], ["Look after", "동사 돌보다"], ["faintly", "희미하게"], ["zzz", ""]]:
+		check(f._best(c[0]) == c[1], "meaning of %s: %s" % [c[0], f._best(c[0])])
+	f.free()
+	check(WordFinder.words_of("one two three").is_empty() and WordFinder.words_of("한글").is_empty() and WordFinder.words_of("“Tom’s dog.”") == PackedStringArray(["Tom", "dog"]), "words of a selection")

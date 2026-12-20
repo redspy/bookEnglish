@@ -8,9 +8,11 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.text.TextUtils;
 import android.util.Log;
 
 import com.bookenglish.eink.core.Epub;
+import com.bookenglish.eink.core.Words;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -23,13 +25,16 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.net.URLEncoder;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Library, settings and reading records: one JSON file plus copied books. */
 final class Store {
@@ -42,6 +47,7 @@ final class Store {
 	private JSONObject books = new JSONObject(); // id -> record
 	private JSONArray builtins = new JSONArray(); // names that were installed before, also when the reader deleted them
 	private JSONObject dict;
+	private final Map<String, String> online = Collections.synchronizedMap(new HashMap<>()); // text -> meaning
 	private boolean dirty;
 
 	Store(Context context) {
@@ -309,8 +315,42 @@ final class Store {
 
 	// --- dictionary
 
+	/** Korean meaning of one or two words from the internet, or "" when there is none. */
+	String online(String text) throws IOException, JSONException {
+		String found = online.get(text);
+		if (found == null) {
+			found = Words.find(text, new Words.Source() {
+				@Override
+				public Map<String, String> pages(String language, List<String> titles) throws IOException {
+					Map<String, String> out = new HashMap<>();
+					try {
+						JSONArray all = new JSONObject(Net.text(context.getAssets(), "https://" + language
+								+ ".wiktionary.org/w/api.php?action=query&format=json&formatversion=2&prop=revisions&rvprop=content&rvslots=main&titles="
+								+ URLEncoder.encode(TextUtils.join("|", titles), "UTF-8"))).getJSONObject("query").getJSONArray("pages");
+						for (int i = 0; i < all.length(); i++) {
+							JSONObject p = all.getJSONObject(i);
+							if (p.has("revisions")) {
+								out.put(p.getString("title"), p.getJSONArray("revisions").getJSONObject(0).getJSONObject("slots").getJSONObject("main").getString("content"));
+							}
+						}
+					} catch (JSONException e) {
+						throw new IOException(e);
+					}
+					return out;
+				}
+
+				@Override
+				public String own(String word) {
+					return meaning(word);
+				}
+			});
+			online.put(text, found);
+		}
+		return found;
+	}
+
 	/** Korean meaning of an English word, or "" when it is not in the small built-in dictionary. */
-	String meaning(String word) {
+	synchronized String meaning(String word) {
 		if (dict == null) {
 			try {
 				dict = new JSONObject(new String(read(context.getAssets().open("dict.json")), UTF8));

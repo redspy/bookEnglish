@@ -16,10 +16,13 @@ import android.widget.TextView;
 import com.bookenglish.eink.core.Chapter;
 import com.bookenglish.eink.core.Epub;
 import com.bookenglish.eink.core.Layout;
+import com.bookenglish.eink.core.Words;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -636,9 +639,13 @@ final class Reader extends FrameLayout implements PageView.Listener {
 		t.setMaxLines(3);
 		t.getPaint().setFakeBoldText(true);
 		p.addView(t);
-		String meaning = store.meaning(text);
-		if (!meaning.isEmpty()) {
-			p.addView(Ui.text(main, meaning, 18));
+		if (!Words.of(text).isEmpty()) {
+			String meaning = Store.clean(text).contains(" ") ? "" : store.meaning(text);
+			TextView m = Ui.text(main, meaning.isEmpty() ? "뜻을 찾는 중…" : meaning, 18);
+			p.addView(m);
+			if (meaning.isEmpty()) {
+				findMeaning(text, m);
+			}
 		}
 		final List<Integer> old = new ArrayList<>();
 		JSONArray all = record.optJSONArray("highlights");
@@ -660,6 +667,21 @@ final class Reader extends FrameLayout implements PageView.Listener {
 		}), 1, Ui.button(main, "책에서 찾기", () -> search(Store.clean(text))), 1, Ui.button(main, "닫기", this::hideMenu), 1);
 		p.addView(row);
 		space(row, 10);
+	}
+
+	/** Not done by the worker: turning pages must not wait for the internet. */
+	private void findMeaning(final String text, final TextView label) {
+		new Thread(() -> {
+			String found;
+			try {
+				found = store.online(text);
+				found = found.isEmpty() ? "사전에 뜻이 없습니다." : found + "  (Wiktionary)";
+			} catch (IOException | JSONException e) {
+				found = "뜻을 받지 못했습니다. 와이파이를 확인해 주세요.";
+			}
+			final String s = found;
+			post(() -> label.setText(s));
+		}).start();
 	}
 
 	// --- search

@@ -17,15 +17,19 @@ from stories import BOOKS
 from tales import TALES
 from tales2 import TALES2
 from tales3 import TALES3
+from tales3_ko import TALES3_KO
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTHOR = "Easy English Books"
-font = TTFont(os.path.join(ROOT, "assets/fonts/Andika-Bold.ttf"))
-glyphs, cmap, upm = font.getGlyphSet(), font.getBestCmap(), font["head"].unitsPerEm
+FACES = {}
+for lang, name in (("en", "Andika"), ("ko", "NanumGothic")):
+    font = TTFont(os.path.join(ROOT, f"assets/fonts/{name}-Bold.ttf"))
+    FACES[lang] = font.getGlyphSet(), font.getBestCmap(), font["head"].unitsPerEm
 
 
-def text_path(s, cx, y, size, fill):
+def text_path(s, cx, y, size, fill, lang="en"):
     """Text as outlines, so that covers do not depend on installed fonts."""
+    glyphs, cmap, upm = FACES[lang]
     k = size / upm
     width = sum(glyphs[cmap[ord(c)]].width for c in s) * k
     x, out = cx - width / 2, ""
@@ -44,7 +48,8 @@ def cover_svg(b):
         inner = ""
     else:
         inner = re.sub(r"^<svg[^>]*>|</svg>$", "", b["cover"]())
-    for size, most in ((76, 11), (60, 15)):  # long titles are smaller
+    korean = b.get("lang") == "ko"
+    for size, most in ((76, 7 if korean else 11), (60, 15)):  # long titles are smaller
         lines = [""]
         for w in b["title"].split():
             if len(lines[-1]) + len(w) > most and lines[-1]:
@@ -59,8 +64,8 @@ def cover_svg(b):
     y = 150 if len(lines) == 1 else 112
     y += 220 if plain else 0
     for i, l in enumerate(lines):
-        s += text_path(l, 300, y + i * 84, size, "#ffffff")
-    return s + text_path(f"LV.{b.get('level', 1)} · Easy English", 300, (248 if len(lines) > 1 else 210) + (220 if plain else 0), 32, "#fff3d6") + "</svg>"
+        s += text_path(l, 300, y + i * 84, size, "#ffffff", b.get("lang", "en"))
+    return s + text_path(f"LV.{b.get('level', 1)} · {'한글판' if korean else 'Easy English'}", 300, (248 if len(lines) > 1 else 210) + (220 if plain else 0), 32, "#fff3d6", b.get("lang", "en")) + "</svg>"
 
 
 XH = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" '
@@ -83,6 +88,8 @@ def build(b):
     pages, files, e, level = b["pages"], {}, html.escape, b.get("level", 1)
     assert len(pages) == 5 + 5 * level
     name = f"LV.{level} {b['title']}"
+    lang = b.get("lang", "en")
+    xh = XH.replace('lang="en"', f'lang="{lang}"')
     body = ""
     for i, (title, text, art) in enumerate(pages, 1):
         pic = ""
@@ -93,11 +100,11 @@ def build(b):
         body += (f'<section class="page" id="p{i}">\n{pic}'
                  f'{ps}\n</section>\n')
     files["images/cover.svg"] = cover_svg(b)
-    files["cover.xhtml"] = XH % (e(b["title"]), '<p class="cover"><img src="images/cover.svg" alt="Cover"/></p>')
-    files["story.xhtml"] = XH % (e(b["title"]), body)
+    files["cover.xhtml"] = xh % (e(b["title"]), '<p class="cover"><img src="images/cover.svg" alt="Cover"/></p>')
+    files["story.xhtml"] = xh % (e(b["title"]), body)
     files["style.css"] = CSS + (READ.replace("1.1em", "1em") if level > 2 else READ if level > 1 else "" if "cover" in b else BIG)
-    items = [("cover.xhtml", "Cover")] + [(f"story.xhtml#p{i}", f"{i}. {p[0]}") for i, p in enumerate(pages, 1)]
-    files["nav.xhtml"] = XH % ("Contents", '<nav epub:type="toc"><h1>Contents</h1><ol>'
+    items = [("cover.xhtml", "표지" if lang == "ko" else "Cover")] + [(f"story.xhtml#p{i}", f"{i}. {p[0]}") for i, p in enumerate(pages, 1)]
+    files["nav.xhtml"] = xh % ("Contents", '<nav epub:type="toc"><h1>Contents</h1><ol>'
                                + "".join(f'<li><a href="{h}">{e(t)}</a></li>' for h, t in items) + "</ol></nav>")
     uid = "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, "easy-english/" + b["slug"]))
     files["toc.ncx"] = ('<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
@@ -106,10 +113,10 @@ def build(b):
                                   for i, (h, t) in enumerate(items, 1)) + "</navMap></ncx>")
     svgs = "".join(f'<item id="img{i}" href="images/p{i:02}.svg" media-type="image/svg+xml"/>' for i, p in enumerate(pages, 1) if p[2])
     files["content.opf"] = f'''<?xml version="1.0" encoding="UTF-8"?>
-<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="en">
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="{lang}">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="uid">{uid}</dc:identifier><dc:title>{e(name)}</dc:title><dc:creator>{AUTHOR}</dc:creator>
-<dc:language>en</dc:language><dc:description>{e(b["desc"])}</dc:description>
+<dc:language>{lang}</dc:language><dc:description>{e(b["desc"])}</dc:description>
 <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta><meta name="cover" content="cover-image"/>
 </metadata>
 <manifest>
@@ -139,7 +146,7 @@ def build(b):
 
 if __name__ == "__main__":
     vocab = set()
-    for b in BOOKS + TALES + TALES2 + TALES3:
+    for b in BOOKS + TALES + TALES2 + TALES3 + TALES3_KO:
         out, files = build(b)
         for n, d in files.items():
             if not n.endswith(".css"):
