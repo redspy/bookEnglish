@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 from stories import BOOKS
+from tales import TALES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTHOR = "Easy English Books"
@@ -129,7 +130,7 @@ def build(b):
 
 if __name__ == "__main__":
     vocab = set()
-    for b in BOOKS:
+    for b in BOOKS + TALES:
         out, files = build(b)
         for n, d in files.items():
             if not n.endswith(".css"):
