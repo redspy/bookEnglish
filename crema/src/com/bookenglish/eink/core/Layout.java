@@ -372,7 +372,7 @@ public final class Layout {
 			x += (width - total) / 2;
 		} else if (align.equals("right")) {
 			x += width - total;
-		} else if (align.equals("justify") && !isFinal && total > width * 0.6f && width - total <= gaps * px * 0.8f) {
+		} else if (align.equals("justify") && !isFinal && total > width * 0.6f && width - total <= gaps * px * 0.5f) {
 			// a line with few words before a long one stays ragged instead of getting holes
 			extra = (width - total) / Math.max(1, gaps);
 		}

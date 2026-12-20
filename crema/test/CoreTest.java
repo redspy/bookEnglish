@@ -120,7 +120,7 @@ public class CoreTest {
 					widest = old != null && old.y == w.y ? Math.max(widest, w.x - old.x - old.w) : widest;
 					old = w;
 				}
-				check(widest < 28 * 1.5f, f.getName() + " widest gap " + widest);
+				check(widest < 28 * 0.95f, f.getName() + " widest gap " + widest);
 			}
 			b.close();
 		}
