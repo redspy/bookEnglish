@@ -247,7 +247,7 @@ func importing(fx: String) -> void:
 
 
 func sentences() -> void:
-	var t := "“Woof! Woof!”\nIt is 3.5 m. Go… “Yes.” End"
+	var t := "“Woof! Woof!”\nIt is 3.5 m. Go… “Yes.” End\nsmall heading\n“Oh no!” says Tom. “Who?”\nasked Mr. Fox.\nA bear,\nand J. Smith. It is I. Bye"
 	var out := []
 	var i := 0
 	while i < t.length():
@@ -255,7 +255,7 @@ func sentences() -> void:
 		out.append(t.substr(i, e - i).strip_edges())
 		i = maxi(e, i + 1)
 	out = out.filter(func(s: String) -> bool: return not s.is_empty())
-	check(out == ["“Woof!", "Woof!”", "It is 3.5 m.", "Go…", "“Yes.”", "End"], "sentences %s" % [out])
+	check(out == ["“Woof!", "Woof!”", "It is 3.5 m.", "Go…", "“Yes.”", "End", "small heading", "“Oh no!” says Tom.", "“Who?”\nasked Mr. Fox.", "A bear,\nand J. Smith.", "It is I.", "Bye"], "sentences %s" % [out])
 
 
 ## Shortened answers of Project Gutenberg.

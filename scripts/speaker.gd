@@ -176,7 +176,7 @@ func _sentence_start(at: int) -> int:
 
 
 func _speak_sentence() -> void:
-	_speak(_text.substr(_start, _end - _start))
+	_speak(_spoken(_start, _end))
 	if not _uses_neural():
 		_on_began(_id)
 		return
@@ -184,7 +184,7 @@ func _speak_sentence() -> void:
 	for i in 5: # the following sentences are made while this one is heard; short ones take longer to make than to say
 		next = _sentence_start(next)
 		if next < _text.length():
-			var s := _text.substr(next, sentence_end(_text, next) - next)
+			var s := _spoken(next, sentence_end(_text, next))
 			_neural.prepare(s, _language(s), int(Store.setting("tts_voice")), float(Store.setting("tts_rate")))
 			next += s.length()
 
@@ -198,20 +198,41 @@ func time_until(offset: int) -> float:
 	return (offset - _heard) / pace - (Time.get_ticks_msec() - _heard_ms) / 1000.0
 
 
+## A sentence may run over the end of a line.
+func _spoken(from: int, to: int) -> String:
+	return _text.substr(from, to - from).replace("\n", " ")
+
+
 static func sentence_end(text: String, from: int) -> int:
 	var i := from
 	var n := text.length()
 	while i < n:
 		var c := text[i]
-		if c == "\n":
+		if c == "\n" and not (i > from and text[i - 1] in ",;”\"" and _goes_on(text, i)):
 			return i
 		if c in ".!?…。！？":
 			while i + 1 < n and text[i + 1] in ".!?…”’\"')」』":
 				i += 1
-			if i + 1 >= n or text.unicode_at(i + 1) <= 32 or c in "。！？":
+			if c in "。！？" or i + 1 >= n or (text.unicode_at(i + 1) <= 32 and not _goes_on(text, i + 1) and not (text[i] == "." and _is_short_form(text, from, i))):
 				return i + 1
 		i += 1
 	return n
+
+
+## “Oh no!” says Tom: a small letter after the mark belongs to the same sentence.
+static func _goes_on(text: String, at: int) -> bool:
+	while at < text.length() and text.unicode_at(at) <= 32:
+		at += 1
+	return at < text.length() and text[at] != text[at].to_upper()
+
+
+## Mr. Fox, J. Smith: the dot at `dot` does not end a sentence.
+static func _is_short_form(text: String, from: int, dot: int) -> bool:
+	var i := dot
+	while i > from and text[i - 1].to_upper() != text[i - 1].to_lower():
+		i -= 1
+	var word := text.substr(i, dot - i)
+	return word in ["Mr", "Mrs", "Ms", "Dr", "St", "Prof"] or (word.length() == 1 and word != "I" and word == word.to_upper())
 
 
 func _speak(s: String) -> void:

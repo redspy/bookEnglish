@@ -34,7 +34,9 @@ public final class NeuralVoice {
 	private static final String DIR = "voice/";
 	private static final int PIECE = 140; // letters made in one go; long sentences would take too long to begin
 
-	private static final float FASTEST = 1.2f; // the model swallows words beyond this; the rest is done while playing
+	// the model swallows words when it is faster, and stops in the middle of sentences when it is slower; the rest is done while playing
+	private static final float SLOWEST = 1f, FASTEST = 1.2f;
+	private static final int BREATH = 44100 * 35 / 100; // silence after a sentence, clearly longer than at a comma
 	static float loudness = 1f;
 
 	private static final ExecutorService maker = Executors.newSingleThreadExecutor(r -> new Thread(r, "voice-maker"));
@@ -72,7 +74,11 @@ public final class NeuralVoice {
 		state = LOADING;
 		place = 0;
 		wanted = id;
-		player.execute(() -> play(id, pieces, sound, speed / Math.min(speed, FASTEST)));
+		player.execute(() -> play(id, pieces, sound, speed / natural(speed)));
+	}
+
+	private static float natural(float speed) {
+		return Math.max(SLOWEST, Math.min(speed, FASTEST));
 	}
 
 	/** Makes a sentence that will be needed soon. */
@@ -123,7 +129,7 @@ public final class NeuralVoice {
 	}
 
 	static Future<short[]> make(String text, String lang, int voice, float wish) {
-		float speed = Math.min(wish, FASTEST);
+		float speed = natural(wish);
 		String key = lang + voice + " " + speed + " " + text;
 		synchronized (made) {
 			Future<short[]> f = made.get(key);
@@ -204,7 +210,7 @@ public final class NeuralVoice {
 					track.play();
 					state = PLAYING;
 				}
-				int gap = n + 1 < pieces.size() ? rate / 10 : rate / 4; // a breath after the sentence
+				int gap = n + 1 < pieces.size() ? rate / 10 : BREATH;
 				short[] all = java.util.Arrays.copyOf(s, s.length + gap);
 				int before = total;
 				for (int i = 0; i < all.length;) {
@@ -223,10 +229,11 @@ public final class NeuralVoice {
 			int[] last = pieces.get(pieces.size() - 1);
 			int length = sound.get(pieces.size() - 1).get().length;
 			// silence pushes the rest out; after stop() the track would no longer tell how far it is
-			track.write(new short[track.getBufferSizeInFrames()], 0, track.getBufferSizeInFrames(), AudioTrack.WRITE_NON_BLOCKING);
+			short[] quiet = new short[track.getBufferSizeInFrames()];
 			long until = System.nanoTime() + 2000000000L;
 			while (id == wanted && track.getPlaybackHeadPosition() < total && System.nanoTime() < until) {
-				mark(track, total - rate / 4 - length, length, last);
+				track.write(quiet, 0, quiet.length, AudioTrack.WRITE_NON_BLOCKING);
+				mark(track, total - BREATH - length, length, last);
 				Thread.sleep(8);
 			}
 			Log.i("NeuralVoice", "sentence " + id + " ended");
@@ -264,7 +271,7 @@ public final class NeuralVoice {
 				.setBufferSizeInBytes(size)
 				.build();
 		track.setVolume(loudness);
-		if (faster > 1.01f) {
+		if (Math.abs(faster - 1) > 0.01f) {
 			track.setPlaybackParams(new PlaybackParams().setSpeed(faster).setPitch(1f));
 		}
 		return track;
