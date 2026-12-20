@@ -1,10 +1,10 @@
 # BookEnglish
 
-Godot 4.7로 만든 EPUB 리더입니다. 쉬운 영어책 21권과 LV.3의 한글판 5권이 들어 있습니다.
+Godot 4.7로 만든 EPUB 리더입니다. 쉬운 영어책 26권과 LV.3의 한글판 10권이 들어 있습니다.
 
 - LV.1 (11권, 각 10쪽): 그림책 5권, 글만 있는 첫걸음 책 1권, 전자잉크에 맞춘 흑백 그림의 옛이야기 5권
 - LV.2 (5권, 각 15쪽): 과거형과 긴 문장으로 쓴 흑백 그림의 옛이야기
-- LV.3 (5권, 각 20쪽): 관계절과 과거완료가 나오는 긴 문장의 흑백 옛이야기
+- LV.3 (10권, 각 20쪽): 관계절과 과거완료가 나오는 긴 문장의 흑백 옛이야기
 
 ## 실행과 빌드
 
@@ -43,7 +43,7 @@ Godot 4.7로 만든 EPUB 리더입니다. 쉬운 영어책 21권과 LV.3의 한�
 - `scripts/chapter_layout.gd`: 줄과 쪽 나누기, `page_view.gd`: 쪽 그리기
 - `scripts/flip_view.gd`, `shaders/page_flip.gdshader`: 책장 넘김 효과
 - `scripts/reader_view.gd`, `reader_menu.gd`: 읽기 화면, `library_view.gd`: 서재, `store.gd`: 저장
-- `tools/build_books.py`: 기본 책 생성기. 글과 그림은 `tools/stories.py`와 `tools/tales.py`, `tales2.py`, `tales3.py`(흑백 옛이야기 LV.1~3), `tales3_ko.py`(LV.3 한글판), 낱말 뜻은 `assets/dict.json`
+- `tools/build_books.py`: 기본 책 생성기. 글과 그림은 `tools/stories.py`와 `tools/tales.py`, `tales2.py`, `tales3.py`(흑백 옛이야기 LV.1~3), `tales4.py`(LV.3 다섯 권의 영어·한글 글), `tales3_ko.py`(LV.3 한글판, 낱말 난이도는 `check_korean.py`로 검사), 낱말 뜻은 `assets/dict.json`
 - `scripts/free_books.gd`, `catalog.gd`: 무료 책 찾기와 내려받기
 - `scripts/speaker.gd`: 소리 내어 읽기. Android 앱에는 인터넷 없이 쓰는 목소리가 들어 있고(`tools/voice`), Windows에서는 컴퓨터에 설치된 음성을 씁니다.
 

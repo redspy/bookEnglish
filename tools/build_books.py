@@ -18,6 +18,7 @@ from tales import TALES
 from tales2 import TALES2
 from tales3 import TALES3
 from tales3_ko import TALES3_KO
+from tales4 import TALES4, TALES4_KO
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTHOR = "Easy English Books"
@@ -146,7 +147,7 @@ def build(b):
 
 if __name__ == "__main__":
     vocab = set()
-    for b in BOOKS + TALES + TALES2 + TALES3 + TALES3_KO:
+    for b in BOOKS + TALES + TALES2 + TALES3 + TALES3_KO + TALES4 + TALES4_KO:
         out, files = build(b)
         for n, d in files.items():
             if not n.endswith(".css"):

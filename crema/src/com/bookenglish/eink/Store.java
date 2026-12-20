@@ -281,7 +281,8 @@ final class Store {
 				dirty = true;
 				if (!builtins.toString().contains("\"" + name + "\"")) {
 					builtins.put(name);
-					if (name.startsWith("lv1-") && builtins.toString().contains("\"" + name.substring(4) + "\"")) {
+					String before = name.startsWith("lv1-") ? name.substring(4) : name.endsWith("-ko.epub") ? name.replace("b-", "-") : name;
+					if (!before.equals(name) && builtins.toString().contains("\"" + before + "\"")) {
 						replaceOldBuiltin(id, again);
 					}
 				}
@@ -293,7 +294,7 @@ final class Store {
 	}
 
 	/**
-	 * Up to 1.2.0 the books of level 1 had no level in their names. The new copy takes over the reading record of
+	 * Up to 1.2.0 the books of level 1 had no level in their names, and 1.5.0 had harder Korean books. The new copy takes over the reading record of
 	 * the old one, and is dropped when the reader had deleted the old one.
 	 */
 	private synchronized void replaceOldBuiltin(String id, boolean keep) {
@@ -301,7 +302,8 @@ final class Store {
 		for (Iterator<?> i = books.keys(); i.hasNext();) {
 			String old = (String) i.next();
 			JSONObject r = book(old);
-			if (r.optBoolean("builtin") && title.equals("LV.1 " + r.optString("title"))) {
+			String was = r.optString("title");
+			if (!old.equals(id) && r.optBoolean("builtin") && (title.equals(was) || title.equals("LV.1 " + was))) {
 				put(r, "title", title);
 				put(books, id, r);
 				remove(old);

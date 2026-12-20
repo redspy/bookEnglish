@@ -105,7 +105,7 @@ public class CoreTest {
 
 	static void builtins(File dir, Layout.Meter m) throws Exception {
 		File[] books = dir.listFiles();
-		check(books.length == 26, "twenty-six books");
+		check(books.length == 36, "thirty-six books");
 		for (File f : books) {
 			Epub b = new Epub(f);
 			check(b.spine.size() == 2 && b.toc.size() == 6 + 5 * (f.getName().charAt(2) - '0'), f.getName() + " structure");

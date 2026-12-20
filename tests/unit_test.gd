@@ -57,8 +57,8 @@ func builtins() -> void:
 			for i in b.toc.size() - 1:
 				check(l.page_of(l.chapter.anchors["p%d" % (i + 1)]) == i, "%s anchor p%d" % [f, i + 1])
 		b.close()
-	check(files == 26, "twenty-six books")
-	check(Store.books.size() == 26, "twenty-six books installed")
+	check(files == 36, "thirty-six books")
+	check(Store.books.size() == 36, "thirty-six books installed")
 	for id: String in Store.books:
 		check(FileAccess.file_exists(Store.cover_file(id)), "cover picture")
 	# a library of 1.6.0: one book was read, another one deleted
@@ -76,10 +76,26 @@ func builtins() -> void:
 		Store._known_builtins.erase("lv1-" + f)
 		Store._known_builtins.append(f)
 	Store._install_builtins(false)
-	check(Store.books.size() == 25 and not Store.books.has("old") and not FileAccess.file_exists(Store.book_file("old")), "old copy replaced")
+	check(Store.books.size() == 35 and not Store.books.has("old") and not FileAccess.file_exists(Store.book_file("old")), "old copy replaced")
 	check(Store.books[read].title == "LV.1 The Red Ball" and Store.books[read].offset == 77 and FileAccess.file_exists(Store.book_file(read)), "reading record kept")
+	# the Korean books of 1.9.0: one was read, another one deleted
+	for id: String in Store.books.keys():
+		if Store.books[id].title == "LV.3 라푼젤":
+			read = id
+		elif Store.books[id].title == "LV.3 백설 공주":
+			Store.remove_book(id)
+	Store.books.old = Store.books[read].duplicate(true)
+	Store.books.old.offset = 55
+	DirAccess.copy_absolute(Store.book_file(read), Store.book_file("old"))
+	Store.remove_book(read)
+	for f: String in ["-rapunzel-ko.epub", "-snow-white-ko.epub"]:
+		var n := "lv3-04" if "rapunzel" in f else "lv3-05"
+		Store._known_builtins.erase(n + "b" + f)
+		Store._known_builtins.append(n + f)
+	Store._install_builtins(false)
+	check(Store.books.size() == 34 and not Store.books.has("old") and Store.books.has(read) and int(Store.books[read].offset) == 55, "old Korean copy replaced")
 	Store.restore_builtins()
-	check(Store.books.size() == 26, "deleted book restored")
+	check(Store.books.size() == 36, "deleted book restored")
 
 
 func special(fx: String) -> void:
@@ -230,13 +246,13 @@ func importing(fx: String) -> void:
 	for bad: String in ["drm", "nobook", "broken", "missing"]:
 		var x: Dictionary = Store.import_epub(fx + "/%s.epub" % bad)
 		check(not x.ok and not x.message.is_empty(), bad + " refused: " + x.message)
-	check(DirAccess.get_files_at(Store.root + "books").size() == 27, "no leftovers")
+	check(DirAccess.get_files_at(Store.root + "books").size() == 37, "no leftovers")
 	Store.books[r.id].bookmarks.append({"chapter": 1, "offset": 5, "text": "t", "time": 0})
 	Store.touch()
 	Store.flush()
 	Store.books = {}
 	Store._load()
-	check(Store.books.size() == 27 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
+	check(Store.books.size() == 37 and Store.books[r.id].bookmarks.size() == 1, "saved and loaded")
 	Store.remove_book(r.id)
 	check(not FileAccess.file_exists(Store.book_file(r.id)), "removed")
 	Store.settings = {"margin": 40.0}
