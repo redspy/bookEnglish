@@ -487,6 +487,10 @@ func open_settings() -> void:
 	_switch(b, "읽는 동안 화면 켜 두기", "keep_awake")
 	_switch(b, "음량 단추로 책장 넘기기", "volume_keys")
 	b.add_child(Ui.label("켜 두면 책을 읽는 동안 휴대폰 음량은 바뀌지 않습니다. 소리 내어 읽는 중에는 음량이 조절됩니다.", "Dim", true))
+	if OS.get_name() == "Android":
+		_switch(b, "손짓으로 책장 넘기기", "hand_wave")
+		_choice(b, "손짓 민감도", "wave_sensitivity", {"0": "낮음", "1": "보통", "2": "높음"})
+		b.add_child(Ui.label("화면 앞에서 손을 오른쪽에서 왼쪽으로 휘두르면 다음 쪽, 왼쪽에서 오른쪽이면 앞쪽으로 넘어갑니다. 책을 펼친 동안 앞 카메라가 움직임만 살피며, 영상은 저장하거나 보내지 않습니다.", "Dim", true))
 	if reader.speaker.has_neural():
 		_voices(b)
 

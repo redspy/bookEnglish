@@ -20,5 +20,5 @@ python tools/patch_activity.py android/build/src/main/java/com/godot/game/GodotA
 # the voice that reads aloud; about 170 MB are downloaded once
 mkdir -p android/build/libs/release
 python tools/voice/fetch.py android/voice android/build/libs/release/voice.aar || exit 1
-cp tools/voice/NeuralVoice.java android/build/src/main/java/com/godot/game/ || exit 1
+cp tools/voice/NeuralVoice.java tools/wave/*.java android/build/src/main/java/com/godot/game/ || exit 1
 "$GODOT" --headless --path . --export-release Android "${1:-build/BookEnglish.apk}"

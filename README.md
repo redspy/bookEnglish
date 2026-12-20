@@ -29,6 +29,7 @@ Godot 4.7로 만든 EPUB 리더입니다. 쉬운 영어책 26권과 LV.3의 한�
 | 동작 | 결과 |
 | --- | --- |
 | 좌우로 끌기, 화면 왼쪽/오른쪽 누르기, 방향키, 휠, 음량 단추 | 책장 넘기기 |
+| 앞 카메라 앞에서 손을 좌우로 휘두르기 (보기 설정에서 켬, Android) | 책장 넘기기 |
 | 화면 가운데 누르기 | 메뉴 |
 | 낱말 길게 누르기 (끌면 문장 선택) | 한두 낱말의 뜻(앱 사전에 없으면 Wiktionary에서), 하이라이트, 메모, 듣기, 복사, 찾기, 웹 사전 |
 | 왼쪽 가장자리에서 위아래로 끌기 | 밝기 |
@@ -43,6 +44,7 @@ Godot 4.7로 만든 EPUB 리더입니다. 쉬운 영어책 26권과 LV.3의 한�
 - `scripts/chapter_layout.gd`: 줄과 쪽 나누기, `page_view.gd`: 쪽 그리기
 - `scripts/flip_view.gd`, `shaders/page_flip.gdshader`: 책장 넘김 효과
 - `scripts/reader_view.gd`, `reader_menu.gd`: 읽기 화면, `library_view.gd`: 서재, `store.gd`: 저장
+- `tools/wave/`: 앞 카메라로 손짓을 찾는 Android 코드 (`Wave.java`는 `tests/WaveTest.java`로 PC에서 검사)
 - `tools/build_books.py`: 기본 책 생성기. 글과 그림은 `tools/stories.py`와 `tools/tales.py`, `tales2.py`, `tales3.py`(흑백 옛이야기 LV.1~3), `tales4.py`(LV.3 다섯 권의 영어·한글 글), `tales3_ko.py`(LV.3 한글판, 낱말 난이도는 `check_korean.py`로 검사), 낱말 뜻은 `assets/dict.json`
 - `scripts/free_books.gd`, `catalog.gd`: 무료 책 찾기와 내려받기
 - `scripts/speaker.gd`: 소리 내어 읽기. Android 앱에는 인터넷 없이 쓰는 목소리가 들어 있고(`tools/voice`), Windows에서는 컴퓨터에 설치된 음성을 씁니다.

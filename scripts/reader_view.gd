@@ -45,6 +45,11 @@ var _auto_left := 0.0
 var _idle := 0.0
 var _minute := -1
 var _volume_held := false
+var _hands: Object ## Java class watching the front camera for a waved hand (tools/wave), while it does
+var _hands_sensitivity := ""
+var _hands_poll := 0.0
+var _hands_off := false ## the app is in the background, or the camera cannot be used
+var _camera_ok := false
 var _shade := ColorRect.new()
 var _warm := ColorRect.new()
 var _handles := Control.new()
@@ -108,12 +113,18 @@ func _ready() -> void:
 	Store.settings_changed.connect(_on_settings)
 	resized.connect(relayout)
 	DisplayServer.screen_set_keep_on(Store.setting("keep_awake"))
+	if OS.get_name() == "Android":
+		_camera_ok = "android.permission.CAMERA" in OS.get_granted_permissions()
+		get_tree().on_request_permissions_result.connect(_on_permission)
 	relayout()
 
 
 func shutdown() -> void:
 	Store.settings_changed.disconnect(_on_settings)
 	_hold_volume(false)
+	_watch_hands(false)
+	if get_tree().on_request_permissions_result.is_connected(_on_permission):
+		get_tree().on_request_permissions_result.disconnect(_on_permission)
 	speaker.stop()
 	DisplayServer.screen_set_keep_on(false)
 	Store.touch()
@@ -149,8 +160,49 @@ func _hold_volume(on: bool) -> void:
 		JavaClassWrapper.wrap("com.godot.game.GodotApp").setVolumeKeysTurnPages(on)
 
 
+## Android: the front camera turns pages when a hand is waved in front of it; nothing is kept or sent.
+func _watch_hands(on: bool) -> void:
+	if _hands and (not on or _hands_sensitivity != str(Store.setting("wave_sensitivity"))):
+		_hands.stop()
+		_hands = null
+	if on and not _hands:
+		_hands = JavaClassWrapper.wrap("com.godot.game.HandWave")
+		_hands_sensitivity = str(Store.setting("wave_sensitivity"))
+		_hands.start(Engine.get_singleton("AndroidRuntime").getApplicationContext(), int(_hands_sensitivity))
+
+
+func _on_permission(permission: String, granted: bool) -> void:
+	if permission != "android.permission.CAMERA":
+		return
+	_camera_ok = granted
+	if not granted and Store.setting("hand_wave"):
+		Store.set_setting("hand_wave", false)
+		message.emit("카메라를 쓸 수 없어서 손짓으로 넘기기를 껐습니다.", "", Callable())
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_hands_off = true
+		_watch_hands(false)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_hands_off = false
+
+
 func _process(delta: float) -> void:
 	_hold_volume(volume_turns_pages())
+	_watch_hands(Store.setting("hand_wave") and _camera_ok and not _hands_off)
+	if _hands:
+		_hands_poll -= delta
+		if _hands_poll <= 0.0:
+			_hands_poll = 0.1
+			var status: String = _hands.status()
+			if status in ["no camera", "failed"]:
+				_hands_off = true
+				message.emit("앞 카메라를 쓸 수 없어서 손짓으로 넘기기를 멈췄습니다.", "", Callable())
+			elif not flip.busy:
+				match _hands.take():
+					1: next_page()
+					-1: previous_page()
 	_idle += delta
 	if _idle < 120.0 or speaker.playing or auto_turn:
 		record.seconds += delta
@@ -899,6 +951,8 @@ func _remember() -> void:
 
 func _on_settings() -> void:
 	_apply_light()
+	if Store.setting("hand_wave") and OS.get_name() == "Android" and not _camera_ok:
+		OS.request_permission("android.permission.CAMERA")
 	DisplayServer.screen_set_keep_on(Store.setting("keep_awake"))
 	var old := _snapshot.duplicate()
 	_remember()

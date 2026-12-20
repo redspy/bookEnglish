@@ -31,8 +31,9 @@ run fonts --resolution 900x880 res://tests/ui_test.tscn -- &
 run korean --resolution 411x900 res://tests/ui_test.tscn -- &
 run margins --resolution 750x832 res://tests/ui_test.tscn -- &
 wait
+( javac -encoding UTF-8 -d "$W/wave" tools/wave/Wave.java tests/WaveTest.java && java -cp "$W/wave" WaveTest ) > "$W/wave.log" 2>&1; echo $? > "$W/wave.code" &
 run curl --resolution 520x900 res://tests/ui_test.tscn -- &
 run curl2 --resolution 1280x760 res://tests/ui_test.tscn -- &
 run free_books --resolution 411x900 res://tests/ui_test.tscn -- &
 wait
-for n in unit portrait landscape novel speech speech_turns textbook margins shelf fonts korean curl curl2 free_books exit_open exit_turned exit_closed; do echo "== $n exit $(cat "$W/$n.code")"; grep -vE "^ok|WARNING: (Your video|1 RID|2 ObjectDB)|^ +at: (DisplayServerW|_free_rids|cleanup)|^Godot|^OpenGL|^$" "$W/$n.log" | head -${LINES_MAX:-25}; done
+for n in wave unit portrait landscape novel speech speech_turns textbook margins shelf fonts korean curl curl2 free_books exit_open exit_turned exit_closed; do echo "== $n exit $(cat "$W/$n.code")"; grep -vE "^ok|WARNING: (Your video|1 RID|2 ObjectDB)|^ +at: (DisplayServerW|_free_rids|cleanup)|^Godot|^OpenGL|^$" "$W/$n.log" | head -${LINES_MAX:-25}; done
