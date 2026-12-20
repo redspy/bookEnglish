@@ -271,15 +271,39 @@ final class Store {
 				if (!again && builtins.toString().contains("\"" + name + "\"")) {
 					continue;
 				}
-				add(context.getAssets().open("books/" + name), name, true);
+				String id = add(context.getAssets().open("books/" + name), name, true);
+				dirty = true;
 				if (!builtins.toString().contains("\"" + name + "\"")) {
 					builtins.put(name);
+					if (name.startsWith("lv1-") && builtins.toString().contains("\"" + name.substring(4) + "\"")) {
+						replaceOldBuiltin(id, again);
+					}
 				}
-				dirty = true;
 				save();
 			}
 		} catch (IOException | Epub.BadBook e) {
 			Log.w("BookEnglish", "built-in book", e);
+		}
+	}
+
+	/**
+	 * Up to 1.2.0 the books of level 1 had no level in their names. The new copy takes over the reading record of
+	 * the old one, and is dropped when the reader had deleted the old one.
+	 */
+	private synchronized void replaceOldBuiltin(String id, boolean keep) {
+		String title = book(id).optString("title");
+		for (Iterator<?> i = books.keys(); i.hasNext();) {
+			String old = (String) i.next();
+			JSONObject r = book(old);
+			if (r.optBoolean("builtin") && title.equals("LV.1 " + r.optString("title"))) {
+				put(r, "title", title);
+				put(books, id, r);
+				remove(old);
+				return;
+			}
+		}
+		if (!keep) {
+			remove(id);
 		}
 	}
 

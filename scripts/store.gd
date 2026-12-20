@@ -214,10 +214,26 @@ func clean_word(word: String) -> String:
 func _install_builtins(all: bool) -> void:
 	for f in DirAccess.get_files_at(BUILTIN_DIR):
 		if f.ends_with(".epub") and (all or not f in _known_builtins):
-			import_epub(BUILTIN_DIR + "/" + f, true)
+			var id: String = import_epub(BUILTIN_DIR + "/" + f, true).id
 			if not f in _known_builtins:
 				_known_builtins.append(f)
 				touch()
+				if f.begins_with("lv1-") and f.trim_prefix("lv1-") in _known_builtins and books.has(id):
+					_replace_old_builtin(id, all)
+
+
+## Up to 1.6.0 the books of level 1 had no level in their names. The new copy takes over the reading record of
+## the old one, and is dropped when the reader had deleted the old one.
+func _replace_old_builtin(id: String, keep: bool) -> void:
+	var title: String = books[id].title
+	for old: String in books:
+		if books[old].get("builtin", false) and books[old].title == title.trim_prefix("LV.1 "):
+			books[id] = books[old]
+			books[id].title = title
+			remove_book(old)
+			return
+	if not keep:
+		remove_book(id)
 
 
 func _load() -> void:

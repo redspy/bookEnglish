@@ -102,15 +102,15 @@ public class CoreTest {
 
 	static void builtins(File dir, Layout.Meter m) throws Exception {
 		File[] books = dir.listFiles();
-		check(books.length == 11, "eleven books");
+		check(books.length == 16, "sixteen books");
 		for (File f : books) {
 			Epub b = new Epub(f);
-			check(b.spine.size() == 2 && b.toc.size() == 11, f.getName() + " structure");
+			check(b.spine.size() == 2 && b.toc.size() == (f.getName().startsWith("lv2") ? 16 : 11), f.getName() + " structure");
 			check(b.coverPath().endsWith("cover.png") && b.imageSize(b.coverPath())[0] > 300, f.getName() + " cover " + b.coverPath());
 			for (float[] s : new float[][] { { 690, 900 }, { 620, 860 } }) {
 				Layout l = new Layout(b, b.chapter(1), config(m, s[0], s[1], 28)).run();
-				check(l.ready() == 10, f.getName() + " has 10 pages, got " + l.ready());
-				for (int i = 0; i < 10; i++) {
+				check(l.ready() == b.toc.size() - 1, f.getName() + " pages, got " + l.ready());
+				for (int i = 0; i < b.toc.size() - 1; i++) {
 					check(l.pageOf(l.chapter.anchors.get("p" + (i + 1))) == i, f.getName() + " anchor p" + (i + 1));
 				}
 				sound(l, s[0], s[1], f.getName());

@@ -270,7 +270,7 @@ def ginger(x, y, s=1, run=False, mth="smile", eye="open"):
 
 
 # ---------------------------------------------------------------- people: the kid of the colour books with other clothes
-def person(x, y, s=1, gown=None, apron=False, crown=False, curls=None, bun=None, specs=False, beard=None, hat=None, wings=False, wand=False, glass=False, **k):
+def person(x, y, s=1, gown=None, apron=False, crown=False, curls=None, bun=None, specs=False, beard=None, hat=None, wings=False, wand=False, glass=False, hood=None, **k):
     k = dict(skin=WHITE, hair=DARK, shirt=MID, pants=DARK) | k
     p = ""
     if wings:
@@ -281,6 +281,8 @@ def person(x, y, s=1, gown=None, apron=False, crown=False, curls=None, bun=None,
     if gown:
         p += pa("M-24 -114H24Q34 -60 78 -4Q0 14 -78 -4Q-34 -60 -24 -114Z", gown) + pa("M-66 -14q12 -14 24 -2q12 -14 22 0q12 -14 22 0q12 -14 22 0q12 -14 22 0q12 -12 20 2", "none", WHITE if gown != WHITE else MID, 5)
         p += ln(-26, -84, 26, -84, BLACK if gown == DARK else DARK, 6)
+    if hood:
+        p += pa("M-58 -134Q-70 -224 2 -236Q70 -224 58 -134Q50 -190 0 -192Q-50 -190 -58 -134Z", hood)
     if glass:
         p += el(-22, 3, 16, 7, WHITE) + el(22, 3, 16, 7, WHITE)
     if apron:

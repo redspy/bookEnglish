@@ -108,7 +108,7 @@ func id_of(title: String) -> String:
 func portrait() -> void:
 	var s: Vector2 = main.size
 	await shot("01-library")
-	main.open_book(id_of("The Red Ball"))
+	main.open_book(id_of("LV.1 The Red Ball"))
 	await wait(0.6)
 	var r: ReaderView = main.reader
 	await shot("02-cover")
@@ -256,7 +256,7 @@ func portrait() -> void:
 
 func landscape() -> void:
 	await shot("01-library")
-	main.open_book(id_of("A Rainy Day"))
+	main.open_book(id_of("LV.1 A Rainy Day"))
 	await wait(0.6)
 	var r: ReaderView = main.reader
 	check(r.flip.metrics.columns == 2, "two columns")
@@ -324,7 +324,7 @@ func novel() -> void:
 
 # short runs that look for trouble when the program ends
 func speech() -> void:
-	main.open_book(id_of("The Red Ball"))
+	main.open_book(id_of("LV.1 The Red Ball"))
 	await wait(0.6)
 	var r: ReaderView = main.reader
 	r.go_to(1, 0)
@@ -346,7 +346,7 @@ func speech() -> void:
 ## The voice is silent while a page turns between sentences, and a sentence that runs on finds the new page in place.
 func speech_turns() -> void:
 	main.import_files(PackedStringArray([args.fixtures + "/novel.epub"]))
-	var books := {"between": "The Red Ball", "within": "Long & Winding"}
+	var books := {"between": "LV.1 The Red Ball", "within": "Long & Winding"}
 	for kind: String in books:
 		main.open_book(id_of(books[kind]))
 		await wait(0.3)
@@ -552,8 +552,8 @@ func shelf() -> void:
 	main.close_book()
 	await wait(0.3)
 	# view settings for one book or for all
-	var a := id_of("The Red Ball")
-	var b := id_of("I See a Cat")
+	var a := id_of("LV.1 The Red Ball")
+	var b := id_of("LV.1 I See a Cat")
 	main.open_book(a)
 	await wait(0.4)
 	main.reader.menu.open_settings()
@@ -648,7 +648,7 @@ func korean() -> void:
 
 func textbook() -> void:
 	await shot("01-library")
-	main.open_book(id_of("I See a Cat"))
+	main.open_book(id_of("LV.1 I See a Cat"))
 	await wait(0.6)
 	await shot("02-cover")
 	main.reader.next_page()
@@ -657,8 +657,8 @@ func textbook() -> void:
 	await shot("03-page")
 	main.reader.go_to_page(5)
 	await shot("04-page")
-	var d: Dictionary = Store.books[id_of("I See a Cat")]
-	check(d.title == "I See a Cat" and not d.description.is_empty(), "metadata")
+	var d: Dictionary = Store.books[id_of("LV.1 I See a Cat")]
+	check(d.title == "LV.1 I See a Cat" and not d.description.is_empty(), "metadata")
 
 
 func exit_none() -> void:
@@ -666,7 +666,7 @@ func exit_none() -> void:
 
 
 func exit_open() -> void:
-	main.open_book(id_of("A Rainy Day"))
+	main.open_book(id_of("LV.1 A Rainy Day"))
 	await wait(0.5)
 
 
@@ -753,7 +753,7 @@ func free_books() -> void:
 	await wait(0.3)
 	await click(main, "서재에 넣기")
 	await wait(0.6)
-	check(find_button(main, "지금 읽기") == null and find_button(main, "다시 하기") != null and Store.books.size() == 11, "a damaged book is refused")
+	check(find_button(main, "지금 읽기") == null and find_button(main, "다시 하기") != null and Store.books.size() == 16, "a damaged book is refused")
 	main._go_back()
 	await wait(0.2)
 	check(sheets() == 1, "back closes only the book's page")
@@ -762,7 +762,7 @@ func free_books() -> void:
 	await shot("03-book")
 	await click(main, "서재에 넣기")
 	await wait(0.6)
-	check(Store.books.size() == 12 and not FileAccess.file_exists(Store.book_file("download") + ".part"), "downloaded to the shelf")
+	check(Store.books.size() == 17 and not FileAccess.file_exists(Store.book_file("download") + ".part"), "downloaded to the shelf")
 	await shot("04-added")
 	await click(main, "지금 읽기")
 	await wait(0.6)
