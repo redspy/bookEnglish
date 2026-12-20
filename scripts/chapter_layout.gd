@@ -323,8 +323,9 @@ func _line(words: Array[Word], first: int, last: int, left: float, width: float,
 		"right":
 			x += width - total
 		"justify":
-			if not final and gaps > 0 and total > width * 0.6:
-				extra = (width - total) / gaps
+			# a line with few words before a long one stays ragged instead of getting holes
+			if not final and total > width * 0.6 and width - total <= gaps * px * 0.8:
+				extra = (width - total) / maxi(1, gaps)
 	var font := _cfg.fonts[0]
 	var asc := font.get_ascent(px)
 	var base := _y + (lh - asc - font.get_descent(px)) / 2.0 + asc

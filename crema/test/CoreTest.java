@@ -114,6 +114,13 @@ public class CoreTest {
 					check(l.pageOf(l.chapter.anchors.get("p" + (i + 1))) == i, f.getName() + " anchor p" + (i + 1));
 				}
 				sound(l, s[0], s[1], f.getName());
+				Layout.Word old = null;
+				float widest = 0;
+				for (Layout.Word w : l.page(0).words) {
+					widest = old != null && old.y == w.y ? Math.max(widest, w.x - old.x - old.w) : widest;
+					old = w;
+				}
+				check(widest < 28 * 1.5f, f.getName() + " widest gap " + widest);
 			}
 			b.close();
 		}

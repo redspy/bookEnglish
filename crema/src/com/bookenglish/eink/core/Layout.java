@@ -372,8 +372,9 @@ public final class Layout {
 			x += (width - total) / 2;
 		} else if (align.equals("right")) {
 			x += width - total;
-		} else if (align.equals("justify") && !isFinal && gaps > 0 && total > width * 0.6f) {
-			extra = (width - total) / gaps;
+		} else if (align.equals("justify") && !isFinal && total > width * 0.6f && width - total <= gaps * px * 0.8f) {
+			// a line with few words before a long one stays ragged instead of getting holes
+			extra = (width - total) / Math.max(1, gaps);
 		}
 		float asc = cfg.meter.ascent(px);
 		float base = y + (lh - asc - cfg.meter.descent(px)) / 2 + asc;
